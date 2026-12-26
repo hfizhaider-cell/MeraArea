@@ -108,7 +108,27 @@
             <span id="headerDistrictLabel" class="truncate">All India</span>
           </button>
         </div>
-      </div>
+      </div> <!-- Email Login Form -->
+<div id="email-login-area" style="margin-top: 15px; border-top: 1px solid #ccc; padding-top: 10px;">
+  <input type="email" id="login-email" placeholder="Email Address" required style="width: 100%; padding: 8px; margin-bottom: 5px;"/>
+  <input type="password" id="login-password" placeholder="Password" required style="width: 100%; padding: 8px; margin-bottom: 10px;"/>
+  <button type="button" onclick="loginWithEmail()" style="width: 100%; padding: 10px; background-color: #2e7d32; color: white; border: none; cursor: pointer;">Log In with Email</button>
+</div>
+
+<script>
+async function loginWithEmail() {
+  const email = document.getElementById('login-email').value;
+  const password = document.getElementById('login-password').value;
+
+  try {
+    const userCredential = await signInWithEmailAndPassword(fbAuth, email, password);
+    alert('Logged in successfully!');
+  }
+  catch (error) {
+    alert(error.message);
+  }
+}
+</script>
     </header>
 
     <!-- Main Content Container -->
@@ -1648,25 +1668,5 @@ async function declineIncomingJob(jobId) {
   await updateDoc(docRef, { status: 'declined' });
 }
 </script>
-<!-- Email Login Form -->
-<div id="email-login-area" style="margin-top: 15px; border-top: 1px solid #ccc; padding-top: 10px;">
-  <input type="email" id="login-email" placeholder="Email Address" required style="width: 100%; padding: 8px; margin-bottom: 5px;"/>
-  <input type="password" id="login-password" placeholder="Password" required style="width: 100%; padding: 8px; margin-bottom: 10px;"/>
-  <button type="button" onclick="loginWithEmail()" style="width: 100%; padding: 10px; background-color: #2e7d32; color: white; border: none; cursor: pointer;">Log In with Email</button>
-</div>
 
-<script>
-async function loginWithEmail() {
-  const email = document.getElementById('login-email').value;
-  const password = document.getElementById('login-password').value;
-
-  try {
-    const userCredential = await signInWithEmailAndPassword(fbAuth, email, password);
-    alert('Logged in successfully!');
-  }
-  catch (error) {
-    alert(error.message);
-  }
-}
-</script>
 
