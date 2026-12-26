@@ -1607,6 +1607,42 @@
     loadState();
     applyDocumentDirection();
     render();
-  </script>
+  </script> // Real-time listener for worker alerts
+function startListeningForJobs(workerCategory) {
+  if (!window.fbUser || !workerCategory) return;
+
+  const q = query(
+    collection(fbDb, 'urgent_requests'),
+    where('status', '==', 'pending'),
+    where('category', '==', workerCategory)
+  );
+
+  onSnapshot(q, (snapshot) => {
+    snapshot.docChanges().forEach((change) => {
+      if (change.type === 'added') {
+        const jobData = change.doc.data();
+        jobData.id = change.doc.id;
+        triggerIncomingAlert(jobData);
+      }
+    });
+  });
+}
+
+async function acceptIncomingJob(jobId) {
+  if (!window.fbUser) return alert('Pehle login karein!');
+  const docRef = doc(fbDb, 'urgent_requests', jobId);
+  await updateDoc(docRef, {
+    status: 'accepted',
+    acceptedBy: window.fbUser.uid,
+    acceptedAt: serverTimestamp()
+  });
+  alert('Job Accepted!');
+}
+
+async function declineIncomingJob(jobId) {
+  const docRef = doc(fbDb, 'urgent_requests', jobId);
+  await updateDoc(docRef, { status: 'declined' });
+}
+
 </body>
-</html>
+</html> 
