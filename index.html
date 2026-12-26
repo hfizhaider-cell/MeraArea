@@ -1,27 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><style>
-@font-face {
-  font-family: "Optimistic";
-  font-style: normal;
-  font-weight: 400 600;
-  font-display: swap;
-  src: url("/fonts/OptimisticAI_VF_Optimized.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Optimistic Mono";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("/fonts/OptimisticMono_W_TextRegular.woff2") format("woff2");
-}
-:where(html) {
-  font-family: "Optimistic", system-ui, sans-serif;
-}
-:where(code, pre, kbd, samp) {
-  font-family: "Optimistic Mono", ui-monospace, monospace;
-}
-</style>
+<head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#126344" />
@@ -101,6 +80,7 @@
     }
     .shake-bell { animation: shakeBell 0.9s ease-in-out infinite; }
   </style>
+  <link rel="manifest" href="/manifest.json" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -288,6 +268,8 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
       where,
       onSnapshot,
       doc,
+      setDoc,
+      getDoc,
       updateDoc,
       serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -320,8 +302,15 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
       if (loginArea) loginArea.style.display = user ? 'none' : 'block';
       if (loggedBar) loggedBar.style.display = user ? 'block' : 'none';
       if (loggedEmail) loggedEmail.textContent = user ? ('✅ ' + (user.email || user.phoneNumber || '')) : '';
-      if (user) { window.fbStartListeningForJobs(); if (typeof window.startMyRequestListening === 'function') window.startMyRequestListening(); }
-      else window.fbStopListeningForJobs();
+      if (user) {
+        window.fbStartListeningForJobs();
+        if (typeof window.startMyRequestListening === 'function') window.startMyRequestListening();
+        if (typeof window.fbLoadWorkerProfile === 'function') window.fbLoadWorkerProfile();
+        if (typeof window.resumeLiveTracking === 'function') window.resumeLiveTracking();
+      } else {
+        window.fbStopListeningForJobs();
+        if (typeof window.stopLiveTracking === 'function') window.stopLiveTracking();
+      }
       if (typeof window.render === 'function') window.render();
     });
 
@@ -413,6 +402,34 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
         if (!snap.exists()) return;
         if (typeof window.onMyRequestUpdate === 'function') window.onMyRequestUpdate({ id: snap.id, ...snap.data() });
       }, (err) => console.error('My request listener:', err));
+    };
+    window.fbSaveWorkerProfile = async function(profile) {
+      if (!window.fbUser) return false;
+      await setDoc(doc(fbDb, 'worker_profiles', window.fbUser.uid), {
+        ...profile, uid: window.fbUser.uid, email: window.fbUser.email || '',
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+      return true;
+    };
+    window.fbLoadWorkerProfile = async function() {
+      if (!window.fbUser) return;
+      try {
+        const snap = await getDoc(doc(fbDb, 'worker_profiles', window.fbUser.uid));
+        const data = snap.exists() ? snap.data() : null;
+        if (typeof window.onWorkerProfileLoaded === 'function') window.onWorkerProfileLoaded(data);
+      } catch (e) { console.error('Worker profile load:', e); }
+    };
+    window.fbUpdateWorkerLocation = async function(jobId, lat, lng) {
+      if (!window.fbUser || !jobId) return;
+      await updateDoc(doc(fbDb, 'urgent_requests', jobId), {
+        workerLat: lat, workerLng: lng, workerLocationAt: serverTimestamp()
+      });
+    };
+    window.fbCompleteJob = async function(jobId) {
+      if (!window.fbUser || !jobId) return;
+      await updateDoc(doc(fbDb, 'urgent_requests', jobId), {
+        status: 'completed', completedAt: serverTimestamp()
+      });
     };
   </script>
 
@@ -732,6 +749,7 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
           workerProfiles: state.workerProfiles,
           myName: state.myName, myPhone: state.myPhone, myLat: state.myLat, myLng: state.myLng, myRequest: state.myRequest,
           creditScore: state.creditScore,
+          activeJob: state.activeJob,
           chatMessages: state.chatMessages
         }));
       } catch (e) {}
@@ -742,6 +760,7 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
       if (n && n.value.trim()) state.myName = n.value.trim();
       if (ph && ph.value.trim()) state.myPhone = ph.value.trim().replace(/[^0-9+]/g,'');
       saveState();
+      if (typeof syncWorkerProfileToCloud === 'function') syncWorkerProfileToCloud();
     }
     function getLiveLocation() {
       return new Promise((resolve) => {
@@ -774,16 +793,102 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
       }
     };
     window.onMyRequestUpdate = function(data) {
-      const wasAccepted = state.myRequest && state.myRequest.status === 'accepted';
+      const prev = state.myRequest || {};
+      const wasAccepted = prev.status === 'accepted';
       state.myRequest = data; saveState();
+      if (data.status === 'completed' && prev.status !== 'completed') {
+        alert('✅ Kaam pura ho gaya. Worker ne job complete kar di hai.');
+        if (typeof window.render === 'function') window.render();
+        return;
+      }
       if (data.status === 'accepted' && !wasAccepted) {
         showToast('Worker mil gaya: ' + (data.workerName || ''));
         alert('✅ Aapki request Accept ho gayi!\n\nWorker: ' + (data.workerName || 'Naam nahi diya') +
           '\nNumber: ' + (data.workerPhone || 'Number nahi diya') +
-          '\nUrgent page par Call aur Map ka button aa gaya hai.');
+          '\nNeeche map me uski live location hilti hui dikhegi.');
+        if (typeof window.render === 'function') window.render();
+        return;
       }
+      if (data.status === 'accepted' && data.workerLat &&
+          (data.workerLat !== prev.workerLat || data.workerLng !== prev.workerLng)) {
+        const frame = document.getElementById('liveWorkerMap');
+        if (frame) {
+          frame.src = 'https://maps.google.com/maps?q=' + data.workerLat + ',' + data.workerLng + '&z=16&output=embed';
+          const dist = distanceKm(data.customerLat, data.customerLng, data.workerLat, data.workerLng);
+          const dEl = document.getElementById('liveWorkerDistance');
+          if (dEl) dEl.textContent = dist ? ('Worker aapse ~' + dist + ' km door hai') : 'Worker ki live location aa rahi hai';
+          const tEl = document.getElementById('liveWorkerTime');
+          if (tEl) tEl.textContent = 'Aakhri update: ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          return;
+        }
+      }
+      if (data.status !== prev.status && typeof window.render === 'function') window.render();
+    };
+    let workerProfileCloudLoaded = false;
+    function syncWorkerProfileToCloud() {
+      if (!window.fbUser || typeof window.fbSaveWorkerProfile !== 'function') return;
+      const prof = myWorkerProfile();
+      const services = prof && Array.isArray(prof.services) ? prof.services : [];
+      if (!services.length && !state.myName && !state.myPhone) return;
+      window.fbSaveWorkerProfile({
+        services, name: state.myName || '', phone: state.myPhone || '', district: state.district || ''
+      }).catch(e => console.error('Worker profile save:', e));
+    }
+    window.onWorkerProfileLoaded = function(data) {
+      if (!window.fbUser) return;
+      const uid = window.fbUser.uid;
+      const local = state.workerProfiles[uid] && Array.isArray(state.workerProfiles[uid].services)
+        ? state.workerProfiles[uid].services : [];
+      const cloud = data && Array.isArray(data.services) ? data.services : [];
+      const merged = [...cloud];
+      local.forEach(x => { if (!merged.some(y => y.toLowerCase() === x.toLowerCase())) merged.push(x); });
+      if (merged.length) state.workerProfiles[uid] = { services: merged };
+      if (data && data.name && !state.myName) state.myName = data.name;
+      if (data && data.phone && !state.myPhone) state.myPhone = data.phone;
+      saveState();
+      if (merged.length !== cloud.length || (merged.length && !data)) syncWorkerProfileToCloud();
+      if (cloud.length && !workerProfileCloudLoaded) showToast('Aapki service Firebase se aa gayi: ' + cloud.join(', '));
+      workerProfileCloudLoaded = true;
       if (typeof window.render === 'function') window.render();
     };
+    let liveWatchId = null;
+    let liveJobId = null;
+    let lastLocationSentAt = 0;
+    function startLiveTracking(jobId) {
+      if (!jobId || !navigator.geolocation) return;
+      if (liveWatchId !== null && liveJobId === jobId) return;
+      stopLiveTracking();
+      liveJobId = jobId;
+      liveWatchId = navigator.geolocation.watchPosition((pos) => {
+        state.myLat = pos.coords.latitude; state.myLng = pos.coords.longitude;
+        const now = Date.now();
+        if (now - lastLocationSentAt < 5000) return;
+        lastLocationSentAt = now;
+        saveState();
+        if (typeof window.fbUpdateWorkerLocation === 'function') {
+          window.fbUpdateWorkerLocation(jobId, state.myLat, state.myLng).catch(() => {});
+        }
+      }, () => {}, { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 });
+    }
+    function stopLiveTracking() {
+      if (liveWatchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(liveWatchId);
+      liveWatchId = null; liveJobId = null;
+    }
+    window.stopLiveTracking = stopLiveTracking;
+    window.resumeLiveTracking = function() {
+      if (state.activeJob && state.activeJob.id && !String(state.activeJob.id).startsWith('job_')) {
+        startLiveTracking(state.activeJob.id);
+      }
+    };
+    async function completeActiveJob() {
+      const aj = state.activeJob; if (!aj) return;
+      stopLiveTracking();
+      if (aj.id && !String(aj.id).startsWith('job_') && typeof window.fbCompleteJob === 'function') {
+        try { await window.fbCompleteJob(aj.id); } catch (e) { alert('Complete save nahi hua: ' + e.message); }
+      }
+      state.activeJob = null; saveState(); render();
+      showToast('Kaam pura. Live location band ho gayi.');
+    }
     function myWorkerProfile() {
       if (!window.fbUser) return null;
       return state.workerProfiles[window.fbUser.uid] || null;
@@ -817,13 +922,15 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
       const list = state.workerProfiles[window.fbUser.uid].services;
       if (!list.some(x => x.toLowerCase() === svc.toLowerCase())) list.push(svc);
       saveState(); render();
-      showToast('Service jud gayi: ' + svc);
+      syncWorkerProfileToCloud();
+      showToast('Service jud gayi aur Firebase me save ho gayi: ' + svc);
     }
     function removeWorkerService(idx) {
       const prof = myWorkerProfile(); if (!prof) return;
       prof.services.splice(idx, 1);
       if (!prof.services.length) state.isOnDuty = false;
       saveState(); render();
+      syncWorkerProfileToCloud();
     }
     function toggleDuty() {
       if (!isWorker()) { alert('On Duty sirf service dene wale ke liye hai. Pehle neeche apni service jodein.'); return; }
@@ -1018,6 +1125,7 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
             lat: state.myLat, lng: state.myLng, area: state.district
           });
         } catch(e) { alert('Accept save nahi hua: ' + e.message); }
+        startLiveTracking(currentFirestoreJobId);
       }
       currentFirestoreJobId = null; currentJobData = null;
       saveState();
@@ -1339,7 +1447,7 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
             <input id="workerNameInput" type="text" value="${escapeHtml(state.myName)}" onchange="saveMyDetails('workerNameInput','workerPhoneInput')" placeholder="Aapka naam *" class="p-2.5 rounded-xl bg-brand-pale/60 border border-gray-200 text-sm" />
             <input id="workerPhoneInput" type="tel" value="${escapeHtml(state.myPhone)}" onchange="saveMyDetails('workerNameInput','workerPhoneInput')" placeholder="Mobile number *" class="p-2.5 rounded-xl bg-brand-pale/60 border border-gray-200 text-sm" />
           </div>
-          <p class="text-[11px] text-brand-muted mt-1">Accept karte hi ye naam-number customer ke phone me jayega.</p>
+          <p class="text-[11px] text-brand-muted mt-1">Accept karte hi ye naam-number customer ke phone me jayega. Aapki service, naam aur number Firebase me save hain, dusre phone se login karne par khud aa jayenge.</p>
           <button type="button" onclick="saveMyDetails('workerNameInput','workerPhoneInput');attachMyLocation();" class="mt-2 w-full py-2.5 rounded-xl bg-white text-brand-primary text-xs font-extrabold border border-brand-primary/30 active:scale-95 transition">📍 ${state.myLat ? 'Meri Live Location Lag Gayi ✅ (dobara dabayein to nayi hogi)' : 'Meri Live Location Lagao'}</button>
           <button type="button" onclick="triggerIncomingAlert()" class="mt-2 w-full py-2.5 rounded-xl bg-brand-pale text-brand-primary text-xs font-extrabold border border-brand-primary/15 active:scale-95 transition">🔔 Test 15s Ring</button>
         </div>`}
@@ -1363,7 +1471,11 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
               <button type="button" onclick="openChatModal('${aj.id}', '${escapeHtml(aj.customerName).replace(/&#39;/g, '')}')" class="py-2 rounded-xl bg-brand-accent text-white text-xs font-bold">💬 Chat</button>
               <a href="https://maps.google.com/?q=${aj.lat ? aj.lat + ',' + aj.lng : encodeURIComponent(aj.address)}" target="_blank" class="py-2 rounded-xl bg-white border border-brand-primary text-brand-primary text-xs font-bold text-center">🗺 Map</a>
             </div>
-            <button type="button" onclick="openCancelJobModal()" class="mt-2.5 w-full py-2 rounded-xl bg-red-50 text-brand-error text-xs font-bold border border-red-200">
+            <p class="mt-2.5 text-[11px] font-bold text-brand-primary">📍 Aapki live location customer ko ja rahi hai. App khula rakhein.</p>
+            <button type="button" onclick="completeActiveJob()" class="mt-2 w-full py-2.5 rounded-xl bg-brand-primary text-white text-xs font-extrabold">
+              ✅ Kaam Pura Ho Gaya (Live Location Band)
+            </button>
+            <button type="button" onclick="openCancelJobModal()" class="mt-2 w-full py-2 rounded-xl bg-red-50 text-brand-error text-xs font-bold border border-red-200">
               Cancel Job (Reduces Credit Score)
             </button>
           </div>
@@ -1377,8 +1489,14 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
               <div><b>Naam:</b> ${escapeHtml(state.myRequest.workerName || 'Naam nahi diya')}</div>
               <div><b>Number:</b> ${escapeHtml(state.myRequest.workerPhone || 'Number nahi diya')}</div>
               <div><b>Kaam:</b> ${escapeHtml(state.myRequest.category || '')}</div>
-              <div><b>Worker ki location:</b> ${state.myRequest.workerLat ? 'Mil gayi, Map dabayein' : escapeHtml(state.myRequest.workerArea || 'Nahi bheji')}</div>
+              <div><b>Worker ki location:</b> ${state.myRequest.workerLat ? 'Live aa rahi hai 👇' : escapeHtml(state.myRequest.workerArea || 'Nahi bheji')}</div>
             </div>
+            ${state.myRequest.workerLat ? `
+            <div class="mt-3 rounded-2xl overflow-hidden border border-brand-primary/20">
+              <iframe id="liveWorkerMap" title="Worker live location" src="https://maps.google.com/maps?q=${state.myRequest.workerLat},${state.myRequest.workerLng}&z=16&output=embed" class="w-full" style="height:220px;border:0;" loading="lazy"></iframe>
+            </div>
+            <div id="liveWorkerDistance" class="text-xs font-bold text-brand-primary mt-2">${distanceKm(state.myRequest.customerLat, state.myRequest.customerLng, state.myRequest.workerLat, state.myRequest.workerLng) ? 'Worker aapse ~' + distanceKm(state.myRequest.customerLat, state.myRequest.customerLng, state.myRequest.workerLat, state.myRequest.workerLng) + ' km door hai' : 'Worker ki live location aa rahi hai'}</div>
+            <div id="liveWorkerTime" class="text-[11px] text-brand-muted">Worker chalega to map khud hilta rahega.</div>` : ''}
             <div class="grid grid-cols-3 gap-2 mt-3">
               <a href="tel:${escapeHtml(state.myRequest.workerPhone || '')}" class="py-2.5 rounded-xl bg-brand-primary text-white text-xs font-bold text-center">📞 Call</a>
               <a href="https://wa.me/91${escapeHtml((state.myRequest.workerPhone || '').replace(/[^0-9]/g,'').slice(-10))}" target="_blank" class="py-2.5 rounded-xl bg-brand-accent text-white text-xs font-bold text-center">WhatsApp</a>
@@ -1910,6 +2028,7 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
     }
 
     function confirmCancelJob() {
+      stopLiveTracking();
       state.activeJob = null;
       state.creditScore = Math.max(0, state.creditScore - 10);
       saveState();
@@ -1974,5 +2093,8 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
     applyDocumentDirection();
     render();
   </script> 
-<script>(function(){var loc=location.href.replace(/#.*$/,"");var ATTR_NAMES=["data-product-id","data-productid","data-product_id","product-id","productid","product_id","data-source-entity-id","source-entity-id","source_entity_id","data-product","data-metadata","data-meta"];var DATASET_KEYS=["productId","productid","product_id","sourceEntityId","sourceentityid","source_entity_id","product","metadata","meta"];function readProductId(value){if(typeof value!=="string"||value.length===0)return null;if(/^[0-9]{6,}$/.test(value))return value;var match=value.match(/(?:product(?:_|-)?id|source(?:_|-)?entity(?:_|-)?id)["'=:\s]+([0-9]{6,})/i);return match?match[1]:null}function extractProductId(start){for(var node=start;node&&node!==document.body;node=node.parentElement){for(var i=0;i<ATTR_NAMES.length;i++){var attrValue=node.getAttribute&&node.getAttribute(ATTR_NAMES[i]);var attrProductId=readProductId(attrValue);if(attrProductId)return attrProductId}var dataset=node.dataset||null;if(dataset){for(var j=0;j<DATASET_KEYS.length;j++){var dataValue=dataset[DATASET_KEYS[j]];var dataProductId=readProductId(dataValue);if(dataProductId)return dataProductId}}}return null}function isInlineMediaSlotElement(node){return !!(node&&node.getAttribute&&node.getAttribute("data-clippy-inline-media-slot")!==null)}function findInlineMediaSlot(start){for(var node=start;node&&node!==document.body;node=node.parentElement){if(isInlineMediaSlotElement(node))return node}return null}function readInlineMediaUrl(node){if(!node)return null;return node.getAttribute&&((node.getAttribute("data-clippy-inline-media-url")||node.getAttribute("data-url")||node.getAttribute("data_url")))||node.href||null}function stripHash(url){return String(url).replace(/#.*$/,"")}function urlsMatch(a,b){if(!a||!b)return false;try{return stripHash(new URL(a,loc).href)===stripHash(new URL(b,loc).href)}catch(_){return stripHash(a)===stripHash(b)}}function isFirstPartyReelUrl(value){try{var url=new URL(value,loc);if(url.protocol!=="https:")return false;var host=url.hostname.toLowerCase();var supported=host==="instagram.com"||host.endsWith(".instagram.com")||host==="facebook.com"||host.endsWith(".facebook.com");return supported&&/\/reels?\//i.test(url.pathname)}catch(_){return false}}function isInlineMediaUrlClick(node,href){var slot=findInlineMediaSlot(node);if(!slot)return false;var slotUrl=readInlineMediaUrl(slot);if(slotUrl)return urlsMatch(href,slotUrl);return isFirstPartyReelUrl(href)}function findDataHref(start){for(var node=start;node&&node!==document.body;node=node.parentElement){if(node.getAttribute){var href=node.getAttribute("data-href")||node.getAttribute("data-url");if(href)return{href:href,node:node}}}return null}var nativeOpen=window.open;window.open=function(url){if(parent!==window&&typeof url==="string"&&/^https?:\/\//.test(url)){if(navigator.userActivation&&navigator.userActivation.isActive)parent.postMessage({type:"ecto:usercontent-link-click",href:url},"*");return null}return nativeOpen?nativeOpen.apply(window,arguments):null};document.addEventListener("click",function(e){var target=e.target instanceof Element?e.target:null;if(!target)return;if(parent===window)return;var a=target.closest?target.closest("a[href]"):null;if(a&&a.href&&/^https?:\/\//.test(a.href)&&a.href.replace(/#.*$/,"")!==loc){if(isInlineMediaUrlClick(a,a.href))return;var productId=extractProductId(target)||extractProductId(a);if(productId){e.preventDefault();parent.postMessage({type:"ecto-artifact-link-click",productId:productId},"*");return}e.preventDefault();parent.postMessage({type:"ecto:usercontent-link-click",href:a.href},"*");return}var dataHref=findDataHref(target);if(dataHref&&/^https?:\/\//.test(dataHref.href)&&dataHref.href.replace(/#.*$/,"")!==loc){if(isInlineMediaUrlClick(dataHref.node,dataHref.href))return;e.preventDefault();parent.postMessage({type:"ecto:usercontent-link-click",href:dataHref.href},"*")}},true)})();</script><script>(function(){var FOCUS_TYPE="ecto:artifact-focus-request";var CLOSE_TYPE="ecto:artifact-close-request";function focusArtifactDocument(){var body=document.body;if(!body)return;try{window.focus();}catch(e){}if(!body.hasAttribute("tabindex"))body.setAttribute("tabindex","-1");try{body.focus({preventScroll:true});}catch(e){try{body.focus();}catch(e2){}}}window.addEventListener("message",function(event){if(event.source!==window.parent)return;var data=event.data;if(!data||typeof data!=="object"||data.type!==FOCUS_TYPE)return;if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",focusArtifactDocument,{once:true});return;}focusArtifactDocument();});window.addEventListener("keydown",function(event){if(event.key!=="Escape")return;window.setTimeout(function(){if(event.defaultPrevented)return;window.parent.postMessage({type:CLOSE_TYPE},"*");},0);});})();</script></body>
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
+</script>
+</body>
 </html>
