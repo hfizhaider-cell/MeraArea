@@ -1668,4 +1668,4 @@ async function declineIncomingJob(jobId) {
   const docRef = doc(fbDb, 'urgent_requests', jobId);
   await updateDoc(docRef, { status: 'declined' });
 }
-</script>
+</script> 
