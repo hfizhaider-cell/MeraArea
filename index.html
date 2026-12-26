@@ -237,6 +237,7 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
           </div>
         </div>
         <div id="alertCategory" class="text-sm font-semibold text-emerald-300 uppercase tracking-wider mb-1">Electrician</div>
+        <div id="alertCustomer" class="text-sm font-bold text-white mb-1"></div>
         <h2 id="alertProblem" class="text-2xl font-extrabold leading-snug mb-3">"Ghar ki light chali gayi hai, main board check karwana hai"</h2>
         <div class="w-full bg-white/10 rounded-2xl p-4 text-left space-y-2 border border-white/10">
           <div class="flex items-center justify-between text-sm">
@@ -319,7 +320,7 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
       if (loginArea) loginArea.style.display = user ? 'none' : 'block';
       if (loggedBar) loggedBar.style.display = user ? 'block' : 'none';
       if (loggedEmail) loggedEmail.textContent = user ? ('✅ ' + (user.email || user.phoneNumber || '')) : '';
-      if (user) window.fbStartListeningForJobs();
+      if (user) { window.fbStartListeningForJobs(); if (typeof window.startMyRequestListening === 'function') window.startMyRequestListening(); }
       else window.fbStopListeningForJobs();
       if (typeof window.render === 'function') window.render();
     });
@@ -369,10 +370,14 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
     window.fbStopListeningForJobs = function() {
       if (fbJobsUnsubscribe) { fbJobsUnsubscribe(); fbJobsUnsubscribe = null; }
     };
-    window.fbAcceptJob = async function(jobId) {
+    window.fbAcceptJob = async function(jobId, worker) {
       if (!window.fbUser) throw new Error('Pehle login karein!');
       await updateDoc(doc(fbDb, 'urgent_requests', jobId), {
-        status: 'accepted', acceptedBy: window.fbUser.uid, acceptedAt: serverTimestamp()
+        status: 'accepted', acceptedBy: window.fbUser.uid, acceptedAt: serverTimestamp(),
+        workerName: (worker && worker.name) || '', workerPhone: (worker && worker.phone) || '',
+        workerEmail: window.fbUser.email || '',
+        workerLat: (worker && worker.lat) || null, workerLng: (worker && worker.lng) || null,
+        workerArea: (worker && worker.area) || ''
       });
     };
     window.fbDeclineJob = async function(jobId) {
@@ -391,14 +396,23 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
     };
 
     window.fbSaveUrgentRequest = async function(req) {
-      if (!window.fbUser) return false;
-      await addDoc(collection(fbDb, 'urgent_requests'), {
+      if (!window.fbUser) return null;
+      const ref = await addDoc(collection(fbDb, 'urgent_requests'), {
         ...req,
         uid: window.fbUser.uid,
-        userPhone: window.fbUser.phoneNumber,
+        customerEmail: window.fbUser.email || '',
         createdAt: serverTimestamp()
       });
-      return true;
+      return ref.id;
+    };
+    let fbMyReqUnsubscribe = null;
+    window.fbListenMyRequest = function(requestId) {
+      if (!requestId) return;
+      if (fbMyReqUnsubscribe) fbMyReqUnsubscribe();
+      fbMyReqUnsubscribe = onSnapshot(doc(fbDb, 'urgent_requests', requestId), (snap) => {
+        if (!snap.exists()) return;
+        if (typeof window.onMyRequestUpdate === 'function') window.onMyRequestUpdate({ id: snap.id, ...snap.data() });
+      }, (err) => console.error('My request listener:', err));
     };
   </script>
 
@@ -685,6 +699,7 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
       customListings: [],
       isOnDuty: false,
       workerProfiles: {},
+      myName: '', myPhone: '', myLat: null, myLng: null, myRequest: null,
       creditScore: 100,
       activeJob: null,
       chatMessages: {}
@@ -715,12 +730,60 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
           customListings: state.customListings,
           isOnDuty: state.isOnDuty,
           workerProfiles: state.workerProfiles,
+          myName: state.myName, myPhone: state.myPhone, myLat: state.myLat, myLng: state.myLng, myRequest: state.myRequest,
           creditScore: state.creditScore,
           chatMessages: state.chatMessages
         }));
       } catch (e) {}
     }
 
+    function saveMyDetails(nameId, phoneId) {
+      const n = document.getElementById(nameId), ph = document.getElementById(phoneId);
+      if (n && n.value.trim()) state.myName = n.value.trim();
+      if (ph && ph.value.trim()) state.myPhone = ph.value.trim().replace(/[^0-9+]/g,'');
+      saveState();
+    }
+    function getLiveLocation() {
+      return new Promise((resolve) => {
+        if (!navigator.geolocation) return resolve(null);
+        let done = false;
+        const timer = setTimeout(() => { if (!done) { done = true; resolve(null); } }, 6000);
+        navigator.geolocation.getCurrentPosition((pos) => {
+          if (done) return; done = true; clearTimeout(timer);
+          state.myLat = pos.coords.latitude; state.myLng = pos.coords.longitude; saveState();
+          resolve({ lat: state.myLat, lng: state.myLng });
+        }, () => { if (!done) { done = true; clearTimeout(timer); resolve(null); } },
+        { enableHighAccuracy: true, timeout: 5500, maximumAge: 30000 });
+      });
+    }
+    async function attachMyLocation() {
+      showToast('Location le rahe hain... Allow dabayein.');
+      const loc = await getLiveLocation();
+      if (loc) { showToast('Live location lag gayi ✅'); render(); }
+      else alert('Location nahi mili. Phone ki Location ON karein aur browser me Allow dabayein.');
+    }
+    function distanceKm(lat1, lng1, lat2, lng2) {
+      if (!lat1 || !lng1 || !lat2 || !lng2) return null;
+      const R = 6371, dLat = (lat2-lat1)*Math.PI/180, dLng = (lng2-lng1)*Math.PI/180;
+      const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
+      return (2*R*Math.asin(Math.sqrt(a))).toFixed(1);
+    }
+    window.startMyRequestListening = function() {
+      if (state.myRequest && state.myRequest.id && typeof window.fbListenMyRequest === 'function') {
+        window.fbListenMyRequest(state.myRequest.id);
+      }
+    };
+    window.onMyRequestUpdate = function(data) {
+      const wasAccepted = state.myRequest && state.myRequest.status === 'accepted';
+      state.myRequest = data; saveState();
+      if (data.status === 'accepted' && !wasAccepted) {
+        showToast('Worker mil gaya: ' + (data.workerName || ''));
+        alert('✅ Aapki request Accept ho gayi!\n\nWorker: ' + (data.workerName || 'Naam nahi diya') +
+          '\nNumber: ' + (data.workerPhone || 'Number nahi diya') +
+          '\nUrgent page par Call aur Map ka button aa gaya hai.');
+      }
+      if (typeof window.render === 'function') window.render();
+    };
     function myWorkerProfile() {
       if (!window.fbUser) return null;
       return state.workerProfiles[window.fbUser.uid] || null;
@@ -885,20 +948,25 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
     }
 
     let currentFirestoreJobId = null;
+    let currentJobData = null;
     window.onIncomingFirestoreJob = function(job) {
       if (!window.fbUser || !isWorker() || !state.isOnDuty) return;
       if (!serviceMatches(job.category)) return;
       currentFirestoreJobId = job.id;
-      triggerIncomingAlert(job.category, job.problem, job.area);
+      currentJobData = job;
+      triggerIncomingAlert(job.category, job.problem, job.area, job);
     };
-    function triggerIncomingAlert(customCategory, customProblem, customArea) {
+    function triggerIncomingAlert(customCategory, customProblem, customArea, job) {
       if (!isWorker()) { alert('Ring sirf service dene wale ko bajti hai. Pehle apni service jodein.'); return; }
       if (!state.isOnDuty) { showToast('Aap Off Duty hain, pehle On Duty karein.'); return; }
       alertSecondsLeft = 15;
       document.getElementById('alertCategory').textContent = customCategory || 'Electrician';
       document.getElementById('alertProblem').textContent = customProblem || '"Ghar ki light chali gayi hai, main board check karwana hai"';
       document.getElementById('alertArea').textContent = customArea || (state.district === 'All India' ? 'Bodhan Town' : state.district);
-      document.getElementById('alertDistance').textContent = '~1.4 km away';
+      const custEl = document.getElementById('alertCustomer');
+      if (custEl) custEl.textContent = job ? ('👤 ' + (job.customerName || 'Customer') + (job.customerPhone ? ' • 📞 ' + job.customerPhone : '')) : '';
+      const dist = job ? distanceKm(state.myLat, state.myLng, job.customerLat, job.customerLng) : null;
+      document.getElementById('alertDistance').textContent = dist ? ('~' + dist + ' km away') : 'Location nahi bheji gayi';
       document.getElementById('alertCountdownText').textContent = '15s';
       document.getElementById('alertProgressBar').style.width = '100%';
 
@@ -925,29 +993,36 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
       const overlay = document.getElementById('incomingAlertOverlay');
       overlay.classList.add('hidden');
       overlay.classList.remove('flex');
+      saveMyDetails('workerNameInput', 'workerPhoneInput');
+      if (!state.myName) state.myName = (prompt('Aapka naam likhein (customer ko dikhega):') || '').trim();
+      if (!state.myPhone) state.myPhone = (prompt('Aapka mobile number likhein (customer ko dikhega):') || '').trim();
+      saveState();
+      if (!state.myLat) await getLiveLocation();
+      const job = currentJobData || {};
       const area = document.getElementById('alertArea').textContent;
       state.activeJob = {
-        id: 'job_' + Date.now(),
+        id: currentFirestoreJobId || ('job_' + Date.now()),
         category: document.getElementById('alertCategory').textContent,
         problem: document.getElementById('alertProblem').textContent,
-        customerName: 'Faisal Khan (Customer)',
-        phone: '9848099887',
-        address: 'House No. 4-2-118, Near Main Chowk, ' + area,
+        customerName: job.customerName || 'Customer',
+        phone: job.customerPhone || '',
+        email: job.customerEmail || '',
+        address: area,
+        lat: job.customerLat || null, lng: job.customerLng || null,
         acceptedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       };
-      if (!state.chatMessages[state.activeJob.id]) {
-        state.chatMessages[state.activeJob.id] = [
-          { from: 'customer', text: 'Assalamualaikum / Hello, please jaldi aa jaiye aur bataiye kitna time lagega.', time: 'Now' }
-        ];
-      }
       if (currentFirestoreJobId && window.fbAcceptJob) {
-        try { await window.fbAcceptJob(currentFirestoreJobId); }
-        catch(e) { showToast(e.message); }
-        currentFirestoreJobId = null;
+        try {
+          await window.fbAcceptJob(currentFirestoreJobId, {
+            name: state.myName, phone: state.myPhone,
+            lat: state.myLat, lng: state.myLng, area: state.district
+          });
+        } catch(e) { alert('Accept save nahi hua: ' + e.message); }
       }
+      currentFirestoreJobId = null; currentJobData = null;
       saveState();
       switchTab('urgent');
-      showToast('Job accepted! Address, Call & Chat unlocked.');
+      showToast('Job accept ho gayi! Customer ko aapka naam-number mil gaya.');
     }
 
     async function declineIncomingJob() {
@@ -955,11 +1030,8 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
       const overlay = document.getElementById('incomingAlertOverlay');
       overlay.classList.add('hidden');
       overlay.classList.remove('flex');
-      if (currentFirestoreJobId && window.fbDeclineJob) {
-        try { await window.fbDeclineJob(currentFirestoreJobId); } catch(e) {}
-        currentFirestoreJobId = null;
-      }
-      showToast('Job declined. Request passed to next nearest On-Duty worker.');
+      currentFirestoreJobId = null; currentJobData = null;
+      showToast('Aapne mana kiya. Request dusre worker ke paas jayegi.');
     }
 
     /*************************************************************************
@@ -1263,7 +1335,13 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
           <div id="workerCustomBox" style="display:none;">
             <input id="workerCustomService" type="text" placeholder="Apna kaam likhein, phir + Jodein dabayein" class="w-full mt-2 p-2.5 rounded-xl bg-white border border-brand-primary/30 text-sm" />
           </div>
-          <button type="button" onclick="triggerIncomingAlert()" class="mt-3 w-full py-2.5 rounded-xl bg-brand-pale text-brand-primary text-xs font-extrabold border border-brand-primary/15 active:scale-95 transition">🔔 Test 15s Ring</button>
+          <div class="mt-3 grid grid-cols-2 gap-2">
+            <input id="workerNameInput" type="text" value="${escapeHtml(state.myName)}" onchange="saveMyDetails('workerNameInput','workerPhoneInput')" placeholder="Aapka naam *" class="p-2.5 rounded-xl bg-brand-pale/60 border border-gray-200 text-sm" />
+            <input id="workerPhoneInput" type="tel" value="${escapeHtml(state.myPhone)}" onchange="saveMyDetails('workerNameInput','workerPhoneInput')" placeholder="Mobile number *" class="p-2.5 rounded-xl bg-brand-pale/60 border border-gray-200 text-sm" />
+          </div>
+          <p class="text-[11px] text-brand-muted mt-1">Accept karte hi ye naam-number customer ke phone me jayega.</p>
+          <button type="button" onclick="saveMyDetails('workerNameInput','workerPhoneInput');attachMyLocation();" class="mt-2 w-full py-2.5 rounded-xl bg-white text-brand-primary text-xs font-extrabold border border-brand-primary/30 active:scale-95 transition">📍 ${state.myLat ? 'Meri Live Location Lag Gayi ✅ (dobara dabayein to nayi hogi)' : 'Meri Live Location Lagao'}</button>
+          <button type="button" onclick="triggerIncomingAlert()" class="mt-2 w-full py-2.5 rounded-xl bg-brand-pale text-brand-primary text-xs font-extrabold border border-brand-primary/15 active:scale-95 transition">🔔 Test 15s Ring</button>
         </div>`}
 
         ${aj ? `
@@ -1276,12 +1354,14 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
             <p class="text-xs text-brand-text mt-1">${escapeHtml(aj.problem)}</p>
             <div class="mt-2.5 p-2.5 rounded-xl bg-white text-xs space-y-1">
               <div><b>Customer:</b> ${escapeHtml(aj.customerName)}</div>
-              <div><b>Exact Address:</b> ${escapeHtml(aj.address)}</div>
+              <div><b>Number:</b> ${escapeHtml(aj.phone || 'Number nahi diya')}</div>
+              <div><b>Area:</b> ${escapeHtml(aj.address)}</div>
+              <div><b>Live Location:</b> ${aj.lat ? 'Mil gayi hai, Map dabayein' : 'Customer ne location nahi bheji'}</div>
             </div>
             <div class="grid grid-cols-3 gap-2 mt-3">
               <a href="tel:${escapeHtml(aj.phone)}" class="py-2 rounded-xl bg-brand-primary text-white text-xs font-bold text-center">📞 Call</a>
               <button type="button" onclick="openChatModal('${aj.id}', '${escapeHtml(aj.customerName).replace(/&#39;/g, '')}')" class="py-2 rounded-xl bg-brand-accent text-white text-xs font-bold">💬 Chat</button>
-              <a href="https://maps.google.com/?q=${encodeURIComponent(aj.address)}" target="_blank" class="py-2 rounded-xl bg-white border border-brand-primary text-brand-primary text-xs font-bold text-center">🗺 Map</a>
+              <a href="https://maps.google.com/?q=${aj.lat ? aj.lat + ',' + aj.lng : encodeURIComponent(aj.address)}" target="_blank" class="py-2 rounded-xl bg-white border border-brand-primary text-brand-primary text-xs font-bold text-center">🗺 Map</a>
             </div>
             <button type="button" onclick="openCancelJobModal()" class="mt-2.5 w-full py-2 rounded-xl bg-red-50 text-brand-error text-xs font-bold border border-red-200">
               Cancel Job (Reduces Credit Score)
@@ -1289,10 +1369,44 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
           </div>
         ` : ''}
 
+        ${state.myRequest ? `
+        <div class="p-4 rounded-2xl ${state.myRequest.status === 'accepted' ? 'bg-emerald-50 border-2 border-brand-accent' : 'bg-amber-50 border border-amber-300'} mb-4">
+          ${state.myRequest.status === 'accepted' ? `
+            <div class="font-extrabold text-base text-brand-primary">✅ Worker mil gaya!</div>
+            <div class="text-sm mt-2 space-y-1">
+              <div><b>Naam:</b> ${escapeHtml(state.myRequest.workerName || 'Naam nahi diya')}</div>
+              <div><b>Number:</b> ${escapeHtml(state.myRequest.workerPhone || 'Number nahi diya')}</div>
+              <div><b>Kaam:</b> ${escapeHtml(state.myRequest.category || '')}</div>
+              <div><b>Worker ki location:</b> ${state.myRequest.workerLat ? 'Mil gayi, Map dabayein' : escapeHtml(state.myRequest.workerArea || 'Nahi bheji')}</div>
+            </div>
+            <div class="grid grid-cols-3 gap-2 mt-3">
+              <a href="tel:${escapeHtml(state.myRequest.workerPhone || '')}" class="py-2.5 rounded-xl bg-brand-primary text-white text-xs font-bold text-center">📞 Call</a>
+              <a href="https://wa.me/91${escapeHtml((state.myRequest.workerPhone || '').replace(/[^0-9]/g,'').slice(-10))}" target="_blank" class="py-2.5 rounded-xl bg-brand-accent text-white text-xs font-bold text-center">WhatsApp</a>
+              <a href="https://maps.google.com/?q=${state.myRequest.workerLat ? state.myRequest.workerLat + ',' + state.myRequest.workerLng : encodeURIComponent(state.myRequest.workerArea || '')}" target="_blank" class="py-2.5 rounded-xl bg-white border border-brand-primary text-brand-primary text-xs font-bold text-center">🗺 Map</a>
+            </div>
+          ` : `
+            <div class="font-extrabold text-sm text-amber-900">⏳ Request bhej di hai: ${escapeHtml(state.myRequest.category || '')}</div>
+            <p class="text-xs text-amber-900 mt-1">Worker ke Accept ka intezaar karein. Accept hote hi yahin uska naam, number aur location aa jayega.</p>
+          `}
+          <button type="button" onclick="state.myRequest=null;saveState();render();" class="mt-3 text-[11px] font-bold text-brand-muted underline">Ye card hatao</button>
+        </div>` : ''}
+
         <div class="p-4 rounded-2xl bg-white border border-gray-200 shadow-sm">
           <h3 class="font-extrabold text-base text-brand-primary mb-1">Customer: Request Urgent Service</h3>
           <p class="text-xs text-brand-muted mb-3">Send a live alert to nearby On-Duty workers. Discuss charges directly via Call or Chat.</p>
           <div class="space-y-3">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="text-xs font-bold text-brand-text">Aapka Naam *</label>
+                <input id="custNameInput" type="text" value="${escapeHtml(state.myName)}" onchange="saveMyDetails('custNameInput','custPhoneInput')" placeholder="Naam likhein" class="w-full mt-1 p-2.5 rounded-xl bg-brand-pale/60 border border-gray-200 text-sm" />
+              </div>
+              <div>
+                <label class="text-xs font-bold text-brand-text">Mobile Number *</label>
+                <input id="custPhoneInput" type="tel" value="${escapeHtml(state.myPhone)}" onchange="saveMyDetails('custNameInput','custPhoneInput')" placeholder="10 digit number" class="w-full mt-1 p-2.5 rounded-xl bg-brand-pale/60 border border-gray-200 text-sm" />
+              </div>
+            </div>
+            <p class="text-[11px] text-brand-muted -mt-1">Ye naam-number worker ke phone me jayega, taaki wo aapko call kar sake.</p>
+            <button type="button" onclick="saveMyDetails('custNameInput','custPhoneInput');attachMyLocation();" class="w-full py-2.5 rounded-xl bg-white text-brand-primary text-xs font-extrabold border border-brand-primary/30 active:scale-95 transition">📍 ${state.myLat ? 'Meri Live Location Lag Gayi ✅' : 'Meri Live Location Lagao'}</button>
             <div>
               <label class="text-xs font-bold text-brand-text">Select Service</label>
               <select id="urgentCatSelect" onchange="onServiceSelectChange('urgentCatSelect','urgentCustomBox')" class="w-full mt-1 p-2.5 rounded-xl bg-brand-pale/60 border border-gray-200 text-sm">
@@ -1321,6 +1435,9 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
     }
 
     async function sendCustomerUrgentRequest() {
+      saveMyDetails('custNameInput', 'custPhoneInput');
+      if (!state.myName) { alert('Pehle apna Naam likhein, worker ko dikhega.'); return; }
+      if (!state.myPhone || state.myPhone.replace(/[^0-9]/g,'').length < 10) { alert('Sahi 10 digit mobile number likhein, worker isi par call karega.'); return; }
       let cat = document.getElementById('urgentCatSelect').value;
       if (cat === '__custom__') {
         cat = document.getElementById('urgentCustomService').value.trim();
@@ -1331,10 +1448,18 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
       if (!window.fbUser) { alert('Pehle login karein, phir request bhejein.'); return; }
       if (typeof window.fbSaveUrgentRequest !== 'function') { alert('Firebase abhi load ho raha hai, thoda ruk kar phir dabayein.'); return; }
       try {
-        showToast('Request bhej rahe hain...');
-        await window.fbSaveUrgentRequest({ category: cat, problem: prob, area, status: 'pending' });
-        showToast('Request bhej di gayi. On-Duty worker ke Accept ka intezaar karein.');
-        alert('Request bhej di gayi hai: ' + cat + '\nRing usi worker ko bajegi jo ye service deta hai aur On Duty hai.');
+        showToast('Location aur request bhej rahe hain...');
+        if (!state.myLat) await getLiveLocation();
+        const requestId = await window.fbSaveUrgentRequest({
+          category: cat, problem: prob, area, status: 'pending',
+          customerName: state.myName, customerPhone: state.myPhone,
+          customerLat: state.myLat, customerLng: state.myLng
+        });
+        state.myRequest = { id: requestId, category: cat, status: 'pending' };
+        saveState();
+        if (typeof window.fbListenMyRequest === 'function') window.fbListenMyRequest(requestId);
+        render();
+        alert('Request bhej di gayi hai: ' + cat + '\nAapka naam, number' + (state.myLat ? ' aur live location' : '') + ' worker ko gaya hai.\nAccept hote hi yahin worker ka naam-number aa jayega.');
       } catch (e) { alert('Request nahi gayi: ' + e.message); }
     }
 
@@ -1851,4 +1976,3 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
   </script> 
 <script>(function(){var loc=location.href.replace(/#.*$/,"");var ATTR_NAMES=["data-product-id","data-productid","data-product_id","product-id","productid","product_id","data-source-entity-id","source-entity-id","source_entity_id","data-product","data-metadata","data-meta"];var DATASET_KEYS=["productId","productid","product_id","sourceEntityId","sourceentityid","source_entity_id","product","metadata","meta"];function readProductId(value){if(typeof value!=="string"||value.length===0)return null;if(/^[0-9]{6,}$/.test(value))return value;var match=value.match(/(?:product(?:_|-)?id|source(?:_|-)?entity(?:_|-)?id)["'=:\s]+([0-9]{6,})/i);return match?match[1]:null}function extractProductId(start){for(var node=start;node&&node!==document.body;node=node.parentElement){for(var i=0;i<ATTR_NAMES.length;i++){var attrValue=node.getAttribute&&node.getAttribute(ATTR_NAMES[i]);var attrProductId=readProductId(attrValue);if(attrProductId)return attrProductId}var dataset=node.dataset||null;if(dataset){for(var j=0;j<DATASET_KEYS.length;j++){var dataValue=dataset[DATASET_KEYS[j]];var dataProductId=readProductId(dataValue);if(dataProductId)return dataProductId}}}return null}function isInlineMediaSlotElement(node){return !!(node&&node.getAttribute&&node.getAttribute("data-clippy-inline-media-slot")!==null)}function findInlineMediaSlot(start){for(var node=start;node&&node!==document.body;node=node.parentElement){if(isInlineMediaSlotElement(node))return node}return null}function readInlineMediaUrl(node){if(!node)return null;return node.getAttribute&&((node.getAttribute("data-clippy-inline-media-url")||node.getAttribute("data-url")||node.getAttribute("data_url")))||node.href||null}function stripHash(url){return String(url).replace(/#.*$/,"")}function urlsMatch(a,b){if(!a||!b)return false;try{return stripHash(new URL(a,loc).href)===stripHash(new URL(b,loc).href)}catch(_){return stripHash(a)===stripHash(b)}}function isFirstPartyReelUrl(value){try{var url=new URL(value,loc);if(url.protocol!=="https:")return false;var host=url.hostname.toLowerCase();var supported=host==="instagram.com"||host.endsWith(".instagram.com")||host==="facebook.com"||host.endsWith(".facebook.com");return supported&&/\/reels?\//i.test(url.pathname)}catch(_){return false}}function isInlineMediaUrlClick(node,href){var slot=findInlineMediaSlot(node);if(!slot)return false;var slotUrl=readInlineMediaUrl(slot);if(slotUrl)return urlsMatch(href,slotUrl);return isFirstPartyReelUrl(href)}function findDataHref(start){for(var node=start;node&&node!==document.body;node=node.parentElement){if(node.getAttribute){var href=node.getAttribute("data-href")||node.getAttribute("data-url");if(href)return{href:href,node:node}}}return null}var nativeOpen=window.open;window.open=function(url){if(parent!==window&&typeof url==="string"&&/^https?:\/\//.test(url)){if(navigator.userActivation&&navigator.userActivation.isActive)parent.postMessage({type:"ecto:usercontent-link-click",href:url},"*");return null}return nativeOpen?nativeOpen.apply(window,arguments):null};document.addEventListener("click",function(e){var target=e.target instanceof Element?e.target:null;if(!target)return;if(parent===window)return;var a=target.closest?target.closest("a[href]"):null;if(a&&a.href&&/^https?:\/\//.test(a.href)&&a.href.replace(/#.*$/,"")!==loc){if(isInlineMediaUrlClick(a,a.href))return;var productId=extractProductId(target)||extractProductId(a);if(productId){e.preventDefault();parent.postMessage({type:"ecto-artifact-link-click",productId:productId},"*");return}e.preventDefault();parent.postMessage({type:"ecto:usercontent-link-click",href:a.href},"*");return}var dataHref=findDataHref(target);if(dataHref&&/^https?:\/\//.test(dataHref.href)&&dataHref.href.replace(/#.*$/,"")!==loc){if(isInlineMediaUrlClick(dataHref.node,dataHref.href))return;e.preventDefault();parent.postMessage({type:"ecto:usercontent-link-click",href:dataHref.href},"*")}},true)})();</script><script>(function(){var FOCUS_TYPE="ecto:artifact-focus-request";var CLOSE_TYPE="ecto:artifact-close-request";function focusArtifactDocument(){var body=document.body;if(!body)return;try{window.focus();}catch(e){}if(!body.hasAttribute("tabindex"))body.setAttribute("tabindex","-1");try{body.focus({preventScroll:true});}catch(e){try{body.focus();}catch(e2){}}}window.addEventListener("message",function(event){if(event.source!==window.parent)return;var data=event.data;if(!data||typeof data!=="object"||data.type!==FOCUS_TYPE)return;if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",focusArtifactDocument,{once:true});return;}focusArtifactDocument();});window.addEventListener("keydown",function(event){if(event.key!=="Escape")return;window.setTimeout(function(){if(event.defaultPrevented)return;window.parent.postMessage({type:CLOSE_TYPE},"*");},0);});})();</script></body>
 </html>
-
