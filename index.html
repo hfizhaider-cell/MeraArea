@@ -10,7 +10,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Arabic:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Sans+Gujarati:wght@400;500;600;700&family=Noto+Sans+Gurmukhi:wght@400;500;600;700&family=Noto+Sans+Kannada:wght@400;500;600;700&family=Noto+Sans+Malayalam:wght@400;500;600;700&family=Noto+Sans+Oriya:wght@400;500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&family=Noto+Sans+Telugu:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Nastaliq+Urdu:wght@400;500;600;700&family=Noto+Sans+Arabic:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Sans+Gujarati:wght@400;500;600;700&family=Noto+Sans+Gurmukhi:wght@400;500;600;700&family=Noto+Sans+Kannada:wght@400;500;600;700&family=Noto+Sans+Malayalam:wght@400;500;600;700&family=Noto+Sans+Oriya:wght@400;500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&family=Noto+Sans+Telugu:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>
     tailwind.config = {
       theme: {
@@ -38,7 +38,7 @@
     * { -webkit-tap-highlight-color: transparent; }
     body {
       font-family: 'Inter', 'Noto Sans Devanagari', 'Noto Sans Telugu', 'Noto Sans Arabic', 'Noto Sans Bengali', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Malayalam', 'Noto Sans Gujarati', 'Noto Sans Gurmukhi', 'Noto Sans Oriya', system-ui, sans-serif;
-      background-color: #DCE9E2;
+      background-color: #126344;
       color: #26342D;
       margin: 0;
     }
@@ -79,10 +79,51 @@
       75% { transform: rotate(4deg); }
     }
     .shake-bell { animation: shakeBell 0.9s ease-in-out infinite; }
-  </style>
+  
+    /* Urdu Nastaleeq font */
+    html[lang="ur"] body,
+    html[lang="ur"] button,
+    html[lang="ur"] input,
+    html[lang="ur"] select,
+    html[lang="ur"] textarea {
+      font-family: 'Noto Nastaliq Urdu', 'Noto Sans Arabic', serif !important;
+    }
+    html[lang="ur"] body { line-height: 2.1; }
+    html[lang="ur"] h1, html[lang="ur"] h2, html[lang="ur"] h3, html[lang="ur"] h4 { line-height: 2.2; padding-top: 4px; padding-bottom: 4px; }
+    html[lang="ur"] button { line-height: 2; padding-top: 6px; padding-bottom: 6px; }
+    html[lang="ur"] input, html[lang="ur"] select, html[lang="ur"] textarea { line-height: 1.9; }
+    /* English naam-number Urdu me bhi saaf dikhe */
+    html[lang="ur"] input[type="email"], html[lang="ur"] input[type="tel"], html[lang="ur"] input[type="password"] { direction: ltr; text-align: left; font-family: 'Inter', sans-serif !important; }
+</style>
   <link rel="manifest" href="/manifest.json" />
 </head>
 <body>
+<div id="meraarea-splash" style="position:fixed;inset:0;background:#013E2C;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;overflow-y:auto;">
+  <img src="/icon-512.png" alt="MeraArea" style="width:130px;height:130px;object-fit:contain;">
+  <div style="color:#fff;font-size:30px;font-weight:800;margin:8px 0 2px;">MeraArea</div>
+  <div style="color:#CDEBDA;font-size:13px;margin-bottom:14px;">Aapke aas paas, aapki har zaroorat</div>
+  <select id="splash-lang" onchange="if(typeof setLanguage==='function')setLanguage(this.value)" style="margin-bottom:12px;padding:10px 14px;border-radius:999px;border:2px solid #20A464;background:#EAF5EF;color:#0C432E;font-weight:800;font-size:15px;"></select>
+  <div id="splash-login-box" style="background:#fff;border-radius:18px;padding:16px;width:100%;max-width:360px;box-shadow:0 10px 30px rgba(0,0,0,.25);"></div>
+  <button type="button" onclick="meraareaGuest()" style="margin-top:14px;background:none;border:none;color:#fff;font-weight:700;text-decoration:underline;font-size:14px;">Bina login dekhein</button>
+</div>
+<script>
+window.__meraareaGuest=false;
+function meraareaGuest(){window.__meraareaGuest=true;var el=document.getElementById('meraarea-splash');if(el)el.style.display='none';}
+document.addEventListener('DOMContentLoaded',function(){
+  var box=document.getElementById('splash-login-box');
+  var area=document.getElementById('email-login-area');
+  if(box&&area){area.className='';area.style.display='block';box.appendChild(area);}
+  try{var sel=document.getElementById('splash-lang');
+    if(sel&&typeof LANGUAGES!=='undefined'){sel.innerHTML=LANGUAGES.map(function(l){return '<option value="'+l.code+'">🌐 '+l.native+'</option>';}).join(''); if(typeof state!=='undefined')sel.value=state.lang;}
+  }catch(e){}
+  setInterval(function(){
+    var el=document.getElementById('meraarea-splash'); if(!el)return;
+    try{var sel2=document.getElementById('splash-lang'); if(sel2&&typeof state!=='undefined'&&sel2.value!==state.lang)sel2.value=state.lang;}catch(e){}
+    if(window.fbUser){el.style.display='none';}
+    else if(!window.__meraareaGuest){el.style.display='flex'; if(area)area.style.display='block';}
+  },600);
+});
+</script>
   <div id="app" class="app-shell">
     <!-- Top Header -->
     <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-brand-pale px-4 pt-3 pb-3">
@@ -439,6 +480,7 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
      *************************************************************************/
     const LANGUAGES = [
       { code: 'en', name: 'English', native: 'English', dir: 'ltr' },
+      { code: 'hinglish', name: 'Hinglish', native: 'Hinglish', dir: 'ltr' },
       { code: 'hi', name: 'Hindi', native: 'हिन्दी', dir: 'ltr' },
       { code: 'te', name: 'Telugu', native: 'తెలుగు', dir: 'ltr' },
       { code: 'ur', name: 'Urdu', native: 'اردو', dir: 'rtl' },
@@ -473,6 +515,26 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
         saved_empty: "No saved listings yet. Tap the bookmark icon on any listing.",
         on_duty: "On Duty", off_duty: "Off Duty",
         discuss_price: "Call or Chat to discuss charges"
+      },
+      hinglish: {
+        tagline: "Aapke aas paas, aapki har zaroorat",
+        nav_home: "Home", nav_browse: "Khojein", nav_urgent: "Urgent", nav_saved: "Saved", nav_profile: "Profile",
+        search_placeholder: "Khojein: techar, bike garage, bijli, masjid...",
+        quick_urgent_title: "Abhi turant madad chahiye?",
+        quick_urgent_sub: "Aas paas ke On-Duty worker ko alert bhejein",
+        quick_urgent_btn: "Turant Service Bulayein",
+        offer_service_banner_title: "Service dena chahte hain?",
+        offer_service_banner_sub: "Apna naam, number aur kaam jodein",
+        offer_service_btn: "Apni Service Jodein",
+        main_groups: "Main Groups",
+        popular_nearby: "Approved Local Listings",
+        emergency_bar: "Emergency 112 / 108 • Hospital aur Medical",
+        no_results_title: "Kuch nahi mila",
+        no_results_sub: "Filter saaf karein ya ye service khud jodein.",
+        all_india: "Pura Bharat",
+        saved_empty: "Abhi kuch saved nahi hai. Kisi card par bookmark dabayein.",
+        on_duty: "On Duty", off_duty: "Off Duty",
+        discuss_price: "Paise aur kaam ke liye Call ya Chat karein"
       },
       hi: {
         tagline: "आपके आसपास, आपकी हर ज़रूरत",
@@ -1172,7 +1234,7 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
         '<div class="flex items-center justify-between mb-3">' +
           '<div>' +
             '<h3 class="font-extrabold text-base text-brand-primary">Choose Language / भाषा चुनें</h3>' +
-            '<p class="text-[11px] text-brand-muted">13 major Indian languages supported (Urdu enables RTL)</p>' +
+            '<p class="text-[11px] text-brand-muted">14 languages supported (Urdu enables RTL)</p>' +
           '</div>' +
           '<button type="button" onclick="closeModal()" class="p-1 text-brand-muted font-bold">✕</button>' +
         '</div>' +
@@ -1644,7 +1706,7 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
 
         <div class="space-y-2">
           <button type="button" onclick="openLanguageModal()" class="w-full p-3.5 rounded-2xl bg-white border border-gray-200 flex items-center justify-between text-sm font-semibold">
-            <span>Language / भाषा (13)</span>
+            <span>Language / भाषा (14)</span>
             <span class="text-brand-primary">${getLangMeta(state.lang).native} ›</span>
           </button>
           <button type="button" onclick="openDistrictModal()" class="w-full p-3.5 rounded-2xl bg-white border border-gray-200 flex items-center justify-between text-sm font-semibold">
@@ -2095,6 +2157,35 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
   </script> 
 <script>
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
+</script>
+
+<script>
+const EXTRA_I18N={"Worker Mode — Sirf Service Dene Wale Ke Liye": {"hi": "वर्कर मोड — सिर्फ़ सर्विस देने वालों के लिए", "ur": "ورکر موڈ — صرف سروس دینے والوں کے لیے", "en": "Worker Mode — Only for Service Providers", "te": "వర్కర్ మోడ్ — సర్వీస్ ఇచ్చేవారికి మాత్రమే", "mr": "वर्कर मोड — फक्त सेवा देणाऱ्यांसाठी", "bn": "ওয়ার্কার মোড — শুধু পরিষেবা প্রদানকারীদের জন্য", "ta": "பணியாளர் முறை — சேவை வழங்குபவர்களுக்கு மட்டும்", "kn": "ವರ್ಕರ್ ಮೋಡ್ — ಸೇವೆ ನೀಡುವವರಿಗೆ ಮಾತ್ರ", "ml": "വർക്കർ മോഡ് — സേവനം നൽകുന്നവർക്ക് മാത്രം", "gu": "વર્કર મોડ — ફક્ત સેવા આપનારાઓ માટે", "pa": "ਵਰਕਰ ਮੋਡ — ਸਿਰਫ਼ ਸੇਵਾ ਦੇਣ ਵਾਲਿਆਂ ਲਈ", "or": "ୱର୍କର ମୋଡ୍ — କେବଳ ସେବା ଦେଉଥିବା ଲୋକଙ୍କ ପାଇଁ", "as": "ৱৰ্কাৰ ম'ড — কেৱল সেৱা দিয়াসকলৰ বাবে"}, "MERI SERVICES — INHI PAR RING BAJEGI": {"hi": "मेरी सर्विस — इन्हीं पर रिंग बजेगी", "ur": "میری سروسز — انہی پر رنگ بجے گی", "en": "MY SERVICES — RING WILL COME FOR THESE", "te": "నా సర్వీసులు — వీటికే రింగ్ వస్తుంది", "mr": "माझ्या सेवा — यांवरच रिंग वाजेल", "bn": "আমার পরিষেবা — এগুলোতেই রিং বাজবে", "ta": "என் சேவைகள் — இவற்றுக்கே அழைப்பு வரும்", "kn": "ನನ್ನ ಸೇವೆಗಳು — ಇವುಗಳಿಗೇ ರಿಂಗ್ ಬರುತ್ತದೆ", "ml": "എന്റെ സേവനങ്ങൾ — ഇവയ്ക്കാണ് റിംഗ് വരിക", "gu": "મારી સેવાઓ — આના પર જ રિંગ વાગશે", "pa": "ਮੇਰੀਆਂ ਸੇਵਾਵਾਂ — ਇਨ੍ਹਾਂ 'ਤੇ ਹੀ ਰਿੰਗ ਵੱਜੇਗੀ", "or": "ମୋ ସେବା — ଏଥିପାଇଁ ହିଁ ରିଙ୍ଗ ବାଜିବ", "as": "মোৰ সেৱা — এইবোৰতেই ৰিং বাজিব"}, "+ Jodein": {"hi": "+ जोड़ें", "ur": "+ شامل کریں", "en": "+ Add", "te": "+ చేర్చండి", "mr": "+ जोडा", "bn": "+ যোগ করুন", "ta": "+ சேர்", "kn": "+ ಸೇರಿಸಿ", "ml": "+ ചേർക്കുക", "gu": "+ ઉમેરો", "pa": "+ ਜੋੜੋ", "or": "+ ଯୋଡ଼ନ୍ତୁ", "as": "+ যোগ কৰক"}, "Accept karte hi ye naam-number customer ke phone me jayega. Aapki service, naam aur number Firebase me save hain, dusre phone se login karne par khud aa jayenge.": {"hi": "स्वीकार करते ही यह नाम-नंबर ग्राहक के फोन में जाएगा। आपकी सर्विस, नाम और नंबर सेव हैं, दूसरे फोन से लॉगिन करने पर खुद आ जाएंगे।", "ur": "قبول کرتے ہی یہ نام نمبر گاہک کے فون میں جائے گا۔ آپ کی سروس، نام اور نمبر محفوظ ہیں، دوسرے فون سے لاگ ان کرنے پر خود آ جائیں گے۔", "en": "On accepting, this name and number will go to the customer. Your service, name and number are saved and will appear when you log in on another phone."}, "🔔 Test 15s Ring": {"hi": "🔔 टेस्ट 15 सेकंड रिंग", "ur": "🔔 ٹیسٹ 15 سیکنڈ رنگ", "en": "🔔 Test 15s Ring"}, "Test 15s Ring": {"hi": "टेस्ट 15 सेकंड रिंग", "ur": "ٹیسٹ 15 سیکنڈ رنگ", "en": "Test 15s Ring"}, "Customer: Request Urgent Service": {"hi": "ग्राहक: तुरंत सर्विस बुलाएं", "ur": "گاہک: فوری سروس بلائیں", "hinglish": "Customer: Turant Service Bulayein", "te": "కస్టమర్: అర్జెంట్ సర్వీస్ కోరండి", "mr": "ग्राहक: तातडीची सेवा मागवा", "bn": "গ্রাহক: জরুরি পরিষেবা ডাকুন", "ta": "வாடிக்கையாளர்: அவசர சேவை கோரவும்", "kn": "ಗ್ರಾಹಕ: ತುರ್ತು ಸೇವೆ ಕೋರಿ", "ml": "ഉപഭോക്താവ്: അടിയന്തര സേവനം ആവശ്യപ്പെടുക", "gu": "ગ્રાહક: તાત્કાલિક સેવા માંગો", "pa": "ਗਾਹਕ: ਤੁਰੰਤ ਸੇਵਾ ਮੰਗੋ", "or": "ଗ୍ରାହକ: ତୁରନ୍ତ ସେବା ମାଗନ୍ତୁ", "as": "গ্ৰাহক: জৰুৰী সেৱা বিচাৰক"}, "Send a live alert to nearby On-Duty workers. Discuss charges directly via Call or Chat.": {"hi": "आसपास के ऑन-ड्यूटी वर्कर को अलर्ट भेजें। पैसे की बात कॉल या चैट पर करें।", "ur": "قریبی آن ڈیوٹی ورکر کو الرٹ بھیجیں۔ قیمت کی بات کال یا چیٹ پر کریں۔", "hinglish": "Aas paas ke On-Duty worker ko alert bhejein. Paise ki baat Call ya Chat par karein."}, "Aapka Naam *": {"hi": "आपका नाम *", "ur": "آپ کا نام *", "en": "Your Name *", "te": "మీ పేరు *", "mr": "तुमचे नाव *", "bn": "আপনার নাম *", "ta": "உங்கள் பெயர் *", "kn": "ನಿಮ್ಮ ಹೆಸರು *", "ml": "നിങ്ങളുടെ പേര് *", "gu": "તમારું નામ *", "pa": "ਤੁਹਾਡਾ ਨਾਮ *", "or": "ଆପଣଙ୍କ ନାମ *", "as": "আপোনাৰ নাম *"}, "Mobile Number *": {"hi": "मोबाइल नंबर *", "ur": "موبائل نمبر *", "hinglish": "Mobile Number *", "te": "మొబైల్ నంబర్ *", "mr": "मोबाईल नंबर *", "bn": "মোবাইল নম্বর *", "ta": "மொபைல் எண் *", "kn": "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ *", "ml": "മൊബൈൽ നമ്പർ *", "gu": "મોબાઇલ નંબર *", "pa": "ਮੋਬਾਈਲ ਨੰਬਰ *", "or": "ମୋବାଇଲ୍ ନମ୍ବର *", "as": "ম'বাইল নম্বৰ *"}, "Ye naam-number worker ke phone me jayega, taaki wo aapko call kar sake.": {"hi": "यह नाम-नंबर वर्कर के फोन में जाएगा, ताकि वह आपको कॉल कर सके।", "ur": "یہ نام نمبر ورکر کے فون میں جائے گا، تاکہ وہ آپ کو کال کر سکے۔", "en": "This name and number will go to the worker so they can call you."}, "Select Service": {"hi": "सर्विस चुनें", "ur": "سروس چنیں", "hinglish": "Service Chunein", "te": "సర్వీస్ ఎంచుకోండి", "mr": "सेवा निवडा", "bn": "পরিষেবা বেছে নিন", "ta": "சேவையைத் தேர்ந்தெடுக்கவும்", "kn": "ಸೇವೆ ಆಯ್ಕೆಮಾಡಿ", "ml": "സേവനം തിരഞ്ഞെടുക്കുക", "gu": "સેવા પસંદ કરો", "pa": "ਸੇਵਾ ਚੁਣੋ", "or": "ସେବା ବାଛନ୍ତୁ", "as": "সেৱা বাছক"}, "Describe your problem": {"hi": "अपनी समस्या लिखें", "ur": "اپنا مسئلہ لکھیں", "hinglish": "Apni problem likhein"}, "Your Area / District": {"hi": "आपका इलाका / ज़िला", "ur": "آپ کا علاقہ / ضلع", "hinglish": "Aapka Area / District"}, "Send Request to Nearby Workers": {"hi": "आसपास के वर्कर को रिक्वेस्ट भेजें", "ur": "قریبی ورکر کو درخواست بھیجیں", "hinglish": "Aas paas ke worker ko request bhejein"}, "Logout": {"hi": "लॉगआउट", "ur": "لاگ آؤٹ", "hinglish": "Logout"}, "Reliability / Credit Score:": {"hi": "भरोसा / क्रेडिट स्कोर:", "ur": "اعتماد / کریڈٹ اسکور:", "hinglish": "Bharosa / Credit Score:"}, "Log In with Email": {"hi": "ईमेल से लॉगिन करें", "ur": "ای میل سے لاگ ان کریں", "hinglish": "Email se Login Karein"}, "Naya Account Banayein": {"hi": "नया अकाउंट बनाएं", "ur": "نیا اکاؤنٹ بنائیں", "en": "Create New Account"}, "Password bhool gaye?": {"hi": "पासवर्ड भूल गए?", "ur": "پاس ورڈ بھول گئے؟", "en": "Forgot password?"}, "Choose Language / भाषा चुनें": {"hi": "भाषा चुनें", "ur": "زبان چنیں", "hinglish": "Language Chunein", "en": "Choose Language"}, "Saved Listings": {"hi": "सेव की हुई लिस्टिंग", "ur": "محفوظ فہرستیں", "hinglish": "Saved Listings"}, "My Submitted Listings": {"hi": "मेरी भेजी हुई लिस्टिंग", "ur": "میری بھیجی ہوئی فہرستیں", "hinglish": "Meri bheji hui listings"}, "Delete": {"hi": "हटाएं", "ur": "حذف کریں", "hinglish": "Delete"}, "Default District": {"hi": "डिफ़ॉल्ट ज़िला", "ur": "ڈیفالٹ ضلع", "hinglish": "Default District"}, "Emergency Directory (112 / 108)": {"hi": "इमरजेंसी डायरेक्टरी (112 / 108)", "ur": "ایمرجنسی ڈائریکٹری (112 / 108)", "hinglish": "Emergency Directory (112 / 108)"}, "Details": {"hi": "विवरण", "ur": "تفصیل", "hinglish": "Details"}, "See all ›": {"hi": "सभी देखें ›", "ur": "سب دیکھیں ›", "hinglish": "Sab dekhein ›"}, "Clear Filters": {"hi": "फ़िल्टर साफ़ करें", "ur": "فلٹر صاف کریں", "hinglish": "Filter saaf karein"}, "All": {"hi": "सभी", "ur": "سب", "hinglish": "Sab"}, "Service dena chahte hain?": {"hi": "सर्विस देना चाहते हैं?", "ur": "سروس دینا چاہتے ہیں؟", "en": "Want to offer a service?"}, "Meri Service": {"hi": "मेरी सर्विस", "ur": "میری سروس", "en": "My Service"}, "Main Ye Service Deta Hoon": {"hi": "मैं यह सर्विस देता हूं", "ur": "میں یہ سروس دیتا ہوں", "en": "I Offer This Service"}, "✏️ Custom — Apna kaam khud likhein": {"hi": "✏️ कस्टम — अपना काम खुद लिखें", "ur": "✏️ کسٹم — اپنا کام خود لکھیں", "en": "✏️ Custom — Write your own work"}, "Matched Service Categories": {"hi": "मिलती-जुलती सर्विस", "ur": "ملتی جلتی سروسز", "hinglish": "Milti julti service"}, "Sab tarah ke kaam": {"hi": "सब तरह के काम", "ur": "سب طرح کے کام", "en": "All types of work"}, "+ Add New": {"hi": "+ नया जोड़ें", "ur": "+ نیا شامل کریں", "hinglish": "+ Naya Jodein"}, "Accept Job": {"hi": "काम स्वीकार करें", "ur": "کام قبول کریں", "hinglish": "Kaam Accept Karein"}, "Decline / Skip": {"hi": "मना करें / छोड़ें", "ur": "انکار / چھوڑیں", "hinglish": "Mana karein / Chhodein"}, "Approximate Area": {"hi": "आसपास का इलाका", "ur": "قریبی علاقہ", "hinglish": "Aas paas ka area"}, "Distance": {"hi": "दूरी", "ur": "فاصلہ", "hinglish": "Doori"}, "Cancel": {"hi": "रद्द करें", "ur": "منسوخ کریں", "hinglish": "Cancel"}, "Send": {"hi": "भेजें", "ur": "بھیجیں", "hinglish": "Bhejein"}};
+const EXTRA_SUBS=[["Meri Live Location Lag Gayi", "hi", "मेरी लाइव लोकेशन लग गई"], ["Meri Live Location Lag Gayi", "ur", "میری لائیو لوکیشن لگ گئی"], ["Meri Live Location Lag Gayi", "en", "My Live Location Is Set"], ["(dobara dabayein to nayi hogi)", "hi", "(दोबारा दबाएं तो नई होगी)"], ["(dobara dabayein to nayi hogi)", "ur", "(دوبارہ دبائیں تو نئی ہوگی)"], ["(dobara dabayein to nayi hogi)", "en", "(tap again to update)"]];
+
+function translateExtra(){
+  try{
+    var lang=(typeof state!=='undefined'&&state.lang)||localStorage.getItem('meraarea_lang')||'hinglish';
+    if(lang==='hinglish'){ /* source text already mostly hinglish; still translate pure english headings */ }
+    var walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+    var nodes=[]; while(walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(function(n){
+      var raw=n.nodeValue, key=raw.trim(); if(!key) return;
+      var entry=EXTRA_I18N[key];
+      if(entry && entry[lang]){ n.nodeValue=raw.replace(key,entry[lang]); return; }
+      var out=raw, changed=false;
+      EXTRA_SUBS.forEach(function(s){ if(s[1]===lang && out.indexOf(s[0])>=0){ out=out.split(s[0]).join(s[2]); changed=true; }});
+      if(changed) n.nodeValue=out;
+    });
+    document.querySelectorAll('[placeholder]').forEach(function(el){
+      var key=el.getAttribute('placeholder').trim(); var e=EXTRA_I18N[key];
+      if(e&&e[lang]) el.setAttribute('placeholder',e[lang]);
+    });
+  }catch(e){}
+}
+var __extraBusy=false;
+new MutationObserver(function(){ if(__extraBusy) return; __extraBusy=true; setTimeout(function(){translateExtra();__extraBusy=false;},30); }).observe(document.documentElement,{childList:true,subtree:true});
+document.addEventListener('DOMContentLoaded',function(){setTimeout(translateExtra,100);});
 </script>
 </body>
 </html>
