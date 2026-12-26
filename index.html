@@ -1607,7 +1607,11 @@
     loadState();
     applyDocumentDirection();
     render();
-  </script> // Real-time listener for worker alerts
+  </script> 
+</body>
+</html> 
+<script>
+// Real-time listener for worker alerts
 function startListeningForJobs(workerCategory) {
   if (!window.fbUser || !workerCategory) return;
 
@@ -1643,6 +1647,5 @@ async function declineIncomingJob(jobId) {
   const docRef = doc(fbDb, 'urgent_requests', jobId);
   await updateDoc(docRef, { status: 'declined' });
 }
+</script>
 
-</body>
-</html> 
