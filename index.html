@@ -1630,7 +1630,8 @@ async function loginWithEmail() {
   </script> 
 </body>
 </html> 
-<script>
+<script> import { getAuth, signInWithPhoneNumber, signInWithEmailAndPassword, RecaptchaVerifier } from 'https://www.gstatic.com/firebasejs/9.22.0/firebase-auth.js';
+
 // Real-time listener for worker alerts
 function startListeningForJobs(workerCategory) {
   if (!window.fbUser || !workerCategory) return;
@@ -1668,5 +1669,3 @@ async function declineIncomingJob(jobId) {
   await updateDoc(docRef, { status: 'declined' });
 }
 </script>
-
-
