@@ -158,6 +158,14 @@ async function signupWithEmail() {
     alert('Account ban gaya!');
   } catch (error) { setLoginStatus(''); alert(error.message); }
 }
+async function resetPassword() {
+  const email = document.getElementById('login-email').value.trim();
+  if(!email) return alert('Pehle upar apna Email likhein, phir ye button dabayein.');
+  if(!window.fbResetPassword) return alert('Firebase abhi load ho raha hai, 2 second ruk kar phir dabayein.');
+  try { await window.fbResetPassword(email); alert('Password badalne ka link aapke email par bhej diya hai. Inbox aur Spam dono check karein.'); }
+  catch(e){ alert(e.message); }
+}
+async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert('Logout ho gaya.'); } }
 </script>
     </header>
 <div id="email-login-area" class="px-4 pt-3">
@@ -165,7 +173,14 @@ async function signupWithEmail() {
   <input type="password" id="login-password" placeholder="Password (kam se kam 6 akshar)" autocomplete="current-password" style="width:100%;padding:10px;margin-bottom:8px;border:1px solid #ccc;border-radius:10px;"/>
   <button type="button" onclick="loginWithEmail()" style="width:100%;padding:11px;background-color:#126344;color:white;border:none;border-radius:10px;font-weight:700;cursor:pointer;">Log In with Email</button>
   <button type="button" onclick="signupWithEmail()" style="width:100%;padding:11px;margin-top:6px;background-color:#EAF5EF;color:#126344;border:1px solid #126344;border-radius:10px;font-weight:700;cursor:pointer;">Naya Account Banayein</button>
+  <button type="button" onclick="resetPassword()" style="width:100%;padding:9px;margin-top:6px;background:none;color:#126344;border:none;font-weight:700;cursor:pointer;text-decoration:underline;">Password bhool gaye?</button>
   <div id="login-status" style="font-size:12px;text-align:center;margin-top:6px;color:#68786F;"></div>
+</div>
+<div id="logged-in-bar" class="px-4 pt-3" style="display:none;">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:#EAF5EF;border:1px solid #12634433;border-radius:12px;padding:9px 12px;">
+    <span id="logged-in-email" style="font-size:12px;font-weight:700;color:#126344;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+    <button type="button" onclick="logoutNow()" style="background:#fff;color:#B42318;border:1px solid #f0c9c5;border-radius:9px;padding:6px 12px;font-size:12px;font-weight:800;cursor:pointer;flex-shrink:0;">Logout</button>
+  </div>
 </div>
 
     <!-- Main Content Container -->
@@ -260,6 +275,7 @@ async function signupWithEmail() {
       signInWithPhoneNumber,
       signInWithEmailAndPassword,
       createUserWithEmailAndPassword,
+      sendPasswordResetEmail,
       onAuthStateChanged,
       signOut
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -297,6 +313,12 @@ async function signupWithEmail() {
       window.fbUser = user;
       const st = document.getElementById('login-status');
       if (st) st.textContent = user ? ('Login hai: ' + (user.email || user.phoneNumber || '')) : '';
+      const loginArea = document.getElementById('email-login-area');
+      const loggedBar = document.getElementById('logged-in-bar');
+      const loggedEmail = document.getElementById('logged-in-email');
+      if (loginArea) loginArea.style.display = user ? 'none' : 'block';
+      if (loggedBar) loggedBar.style.display = user ? 'block' : 'none';
+      if (loggedEmail) loggedEmail.textContent = user ? ('✅ ' + (user.email || user.phoneNumber || '')) : '';
       if (user) window.fbStartListeningForJobs();
       else window.fbStopListeningForJobs();
       if (typeof window.render === 'function') window.render();
@@ -323,6 +345,9 @@ async function signupWithEmail() {
     };
     window.fbSignupWithEmail = async function(email, password) {
       return await createUserWithEmailAndPassword(fbAuth, email.trim(), password);
+    };
+    window.fbResetPassword = async function(email) {
+      return await sendPasswordResetEmail(fbAuth, email.trim());
     };
 
     let fbJobsUnsubscribe = null;
@@ -659,6 +684,7 @@ async function signupWithEmail() {
       savedIds: [],
       customListings: [],
       isOnDuty: false,
+      workerProfiles: {},
       creditScore: 100,
       activeJob: null,
       chatMessages: {}
@@ -674,6 +700,7 @@ async function signupWithEmail() {
             if (!Array.isArray(state.savedIds)) state.savedIds = [];
             if (!Array.isArray(state.customListings)) state.customListings = [];
             if (!state.chatMessages || typeof state.chatMessages !== 'object') state.chatMessages = {};
+            if (!state.workerProfiles || typeof state.workerProfiles !== 'object') state.workerProfiles = {};
           }
         }
       } catch (e) {}
@@ -687,10 +714,64 @@ async function signupWithEmail() {
           savedIds: state.savedIds,
           customListings: state.customListings,
           isOnDuty: state.isOnDuty,
+          workerProfiles: state.workerProfiles,
           creditScore: state.creditScore,
           chatMessages: state.chatMessages
         }));
       } catch (e) {}
+    }
+
+    function myWorkerProfile() {
+      if (!window.fbUser) return null;
+      return state.workerProfiles[window.fbUser.uid] || null;
+    }
+    function isWorker() {
+      const prof = myWorkerProfile();
+      return !!(prof && Array.isArray(prof.services) && prof.services.length);
+    }
+    function serviceMatches(jobCategory) {
+      const prof = myWorkerProfile();
+      if (!prof || !jobCategory) return false;
+      const norm = x => String(x||'').toLowerCase().replace(/[^a-z0-9\u0900-\u097F\u0600-\u06FF ]/g,' ').replace(/\s+/g,' ').trim();
+      const job = norm(jobCategory);
+      return prof.services.some(svc => {
+        const mine = norm(svc);
+        if (!mine) return false;
+        if (mine === 'sab kaam' || mine === 'all services') return true;
+        if (mine === job || job.includes(mine) || mine.includes(job)) return true;
+        const myWords = mine.split(' ').filter(w => w.length > 3);
+        return myWords.some(w => job.split(' ').includes(w));
+      });
+    }
+    function becomeWorker() {
+      if (!window.fbUser) { alert('Pehle login karein, phir service dene wala account banayein.'); return; }
+      const sel = document.getElementById('workerServiceSelect');
+      const custom = document.getElementById('workerCustomService');
+      let svc = sel ? sel.value : '';
+      if (svc === '__custom__') svc = custom ? custom.value.trim() : '';
+      if (!svc) { alert('Apni service chunein, ya Custom me apna kaam likhein.'); return; }
+      if (!state.workerProfiles[window.fbUser.uid]) state.workerProfiles[window.fbUser.uid] = { services: [] };
+      const list = state.workerProfiles[window.fbUser.uid].services;
+      if (!list.some(x => x.toLowerCase() === svc.toLowerCase())) list.push(svc);
+      saveState(); render();
+      showToast('Service jud gayi: ' + svc);
+    }
+    function removeWorkerService(idx) {
+      const prof = myWorkerProfile(); if (!prof) return;
+      prof.services.splice(idx, 1);
+      if (!prof.services.length) state.isOnDuty = false;
+      saveState(); render();
+    }
+    function toggleDuty() {
+      if (!isWorker()) { alert('On Duty sirf service dene wale ke liye hai. Pehle neeche apni service jodein.'); return; }
+      state.isOnDuty = !state.isOnDuty;
+      saveState(); render();
+      showToast(state.isOnDuty ? 'Aap On Duty hain. Aapki service ki request par ring bajegi.' : 'Aap Off Duty hain. Ring nahi bajegi.');
+    }
+    function onServiceSelectChange(selId, customId) {
+      const sel = document.getElementById(selId);
+      const box = document.getElementById(customId);
+      if (sel && box) box.style.display = sel.value === '__custom__' ? 'block' : 'none';
     }
 
     function t(key) {
@@ -805,16 +886,14 @@ async function signupWithEmail() {
 
     let currentFirestoreJobId = null;
     window.onIncomingFirestoreJob = function(job) {
-      if (!state.isOnDuty) return;
+      if (!window.fbUser || !isWorker() || !state.isOnDuty) return;
+      if (!serviceMatches(job.category)) return;
       currentFirestoreJobId = job.id;
       triggerIncomingAlert(job.category, job.problem, job.area);
     };
     function triggerIncomingAlert(customCategory, customProblem, customArea) {
-      if (!state.isOnDuty) {
-        state.isOnDuty = true;
-        saveState();
-        showToast('Switched to On Duty for alert demo.');
-      }
+      if (!isWorker()) { alert('Ring sirf service dene wale ko bajti hai. Pehle apni service jodein.'); return; }
+      if (!state.isOnDuty) { showToast('Aap Off Duty hain, pehle On Duty karein.'); return; }
       alertSecondsLeft = 15;
       document.getElementById('alertCategory').textContent = customCategory || 'Electrician';
       document.getElementById('alertProblem').textContent = customProblem || '"Ghar ki light chali gayi hai, main board check karwana hai"';
@@ -1137,22 +1216,55 @@ async function signupWithEmail() {
     function renderUrgent() {
       const aj = state.activeJob;
       return `
+        ${!window.fbUser ? `
+        <div class="p-4 rounded-2xl bg-brand-pale border border-brand-primary/15 mb-4">
+          <div class="font-extrabold text-sm text-brand-primary">Service dena chahte hain?</div>
+          <p class="text-xs text-brand-muted mt-1">Pehle upar login karein. Login ke baad apni service jodenge to hi On Duty dikhega aur ring bajegi.</p>
+        </div>` : !isWorker() ? `
+        <div class="p-4 rounded-2xl bg-white border border-gray-200 shadow-sm mb-4">
+          <div class="font-extrabold text-base text-brand-primary">🛠 Kya aap service dena chahte hain?</div>
+          <p class="text-xs text-brand-muted mt-1 mb-3">Apna kaam chunein ya Custom me duniya ka koi bhi kaam khud likhein. Service judte hi aapke phone me On Duty aa jayega. Customer ko On Duty nahi dikhega.</p>
+          <label class="text-xs font-bold text-brand-text">Meri Service</label>
+          <select id="workerServiceSelect" onchange="onServiceSelectChange('workerServiceSelect','workerCustomBox')" class="w-full mt-1 p-2.5 rounded-xl bg-brand-pale/60 border border-gray-200 text-sm">
+            ${CATEGORIES.map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('')}
+            <option value="Sab Kaam">Sab tarah ke kaam</option>
+            <option value="__custom__">✏️ Custom — Apna kaam khud likhein</option>
+          </select>
+          <div id="workerCustomBox" style="display:none;">
+            <input id="workerCustomService" type="text" placeholder="e.g. Fridge gas bharna, DJ bajana, Bakri katna..." class="w-full mt-2 p-2.5 rounded-xl bg-white border border-brand-primary/30 text-sm" />
+          </div>
+          <button type="button" onclick="becomeWorker()" class="mt-3 w-full py-3 rounded-xl bg-brand-primary text-white font-bold text-sm active:scale-95 transition">Main Ye Service Deta Hoon</button>
+        </div>` : `
         <div class="p-4 rounded-2xl bg-white border border-gray-200 shadow-sm mb-4">
           <div class="flex items-center justify-between gap-2">
             <div>
-              <div class="text-[11px] font-bold uppercase text-brand-muted">Worker Mode (Rapido-style)</div>
+              <div class="text-[11px] font-bold uppercase text-brand-muted">Worker Mode — Sirf Service Dene Wale Ke Liye</div>
               <div class="text-base font-extrabold ${state.isOnDuty ? 'text-brand-accent' : 'text-brand-muted'}">${state.isOnDuty ? '🟢 ' + t('on_duty') : '⚪ ' + t('off_duty')}</div>
-              <div class="text-[11px] text-brand-muted mt-0.5">Reliability / Credit Score: <b class="${state.creditScore < 80 ? 'text-brand-error' : 'text-brand-primary'}">${state.creditScore}/100</b></div>
+              <div class="text-[11px] text-brand-muted mt-0.5">Reliability / Credit Score: <b>${state.creditScore}/100</b></div>
             </div>
-            <button type="button" onclick="state.isOnDuty=!state.isOnDuty;saveState();render();showToast(state.isOnDuty?'You are now On Duty!':'You are now Off Duty.');"
-              class="w-16 h-9 rounded-full p-1 transition ${state.isOnDuty ? 'bg-brand-accent' : 'bg-gray-300'} flex items-center">
+            <button type="button" onclick="toggleDuty()" class="w-16 h-9 rounded-full p-1 transition ${state.isOnDuty ? 'bg-brand-accent' : 'bg-gray-300'} flex items-center">
               <div class="w-7 h-7 rounded-full bg-white shadow transform transition ${state.isOnDuty ? 'translate-x-7' : 'translate-x-0'}"></div>
             </button>
           </div>
-          <button type="button" onclick="triggerIncomingAlert()" class="mt-3 w-full py-2.5 rounded-xl bg-brand-pale text-brand-primary text-xs font-extrabold border border-brand-primary/15 active:scale-95 transition">
-            🔔 Test 15s Incoming Alert (with Loud Ring)
-          </button>
-        </div>
+          <div class="mt-3">
+            <div class="text-[11px] font-bold text-brand-muted mb-1.5">MERI SERVICES — INHI PAR RING BAJEGI</div>
+            <div class="flex flex-wrap gap-1.5">
+              ${myWorkerProfile().services.map((svc,i) => `<span class="px-2.5 py-1 rounded-full bg-brand-pale text-brand-primary text-[11px] font-bold">${escapeHtml(svc)} <button type="button" onclick="removeWorkerService(${i})" class="text-brand-error font-extrabold ml-1">✕</button></span>`).join('')}
+            </div>
+          </div>
+          <div class="mt-3 flex gap-2">
+            <select id="workerServiceSelect" onchange="onServiceSelectChange('workerServiceSelect','workerCustomBox')" class="flex-1 min-w-0 p-2.5 rounded-xl bg-brand-pale/60 border border-gray-200 text-sm">
+              ${CATEGORIES.map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('')}
+              <option value="Sab Kaam">Sab tarah ke kaam</option>
+              <option value="__custom__">✏️ Custom — Apna kaam khud likhein</option>
+            </select>
+            <button type="button" onclick="becomeWorker()" class="px-4 rounded-xl bg-brand-primary text-white text-xs font-extrabold active:scale-95 transition">+ Jodein</button>
+          </div>
+          <div id="workerCustomBox" style="display:none;">
+            <input id="workerCustomService" type="text" placeholder="Apna kaam likhein, phir + Jodein dabayein" class="w-full mt-2 p-2.5 rounded-xl bg-white border border-brand-primary/30 text-sm" />
+          </div>
+          <button type="button" onclick="triggerIncomingAlert()" class="mt-3 w-full py-2.5 rounded-xl bg-brand-pale text-brand-primary text-xs font-extrabold border border-brand-primary/15 active:scale-95 transition">🔔 Test 15s Ring</button>
+        </div>`}
 
         ${aj ? `
           <div class="p-4 rounded-2xl bg-emerald-50 border-2 border-brand-accent mb-4 animate-slide-up">
@@ -1183,9 +1295,14 @@ async function signupWithEmail() {
           <div class="space-y-3">
             <div>
               <label class="text-xs font-bold text-brand-text">Select Service</label>
-              <select id="urgentCatSelect" class="w-full mt-1 p-2.5 rounded-xl bg-brand-pale/60 border border-gray-200 text-sm">
-                ${CATEGORIES.slice(0, 45).map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('')}
+              <select id="urgentCatSelect" onchange="onServiceSelectChange('urgentCatSelect','urgentCustomBox')" class="w-full mt-1 p-2.5 rounded-xl bg-brand-pale/60 border border-gray-200 text-sm">
+                ${CATEGORIES.map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('')}
+                <option value="__custom__">✏️ Custom — Apna kaam khud likhein</option>
               </select>
+              <div id="urgentCustomBox" style="display:none;">
+                <input id="urgentCustomService" type="text" placeholder="Kaunsa kaam hai? e.g. Fridge gas bharna hai" class="w-full mt-2 p-2.5 rounded-xl bg-white border border-brand-primary/30 text-sm" />
+                <p class="text-[11px] text-brand-muted mt-1">Jo kaam likhenge, wahi kaam dene wale worker ko ring bajegi.</p>
+              </div>
             </div>
             <div>
               <label class="text-xs font-bold text-brand-text">Describe your problem</label>
@@ -1204,16 +1321,21 @@ async function signupWithEmail() {
     }
 
     async function sendCustomerUrgentRequest() {
-      const cat = document.getElementById('urgentCatSelect').value;
+      let cat = document.getElementById('urgentCatSelect').value;
+      if (cat === '__custom__') {
+        cat = document.getElementById('urgentCustomService').value.trim();
+        if (!cat) { alert('Custom me apna kaam likhein, jaise: Fridge gas bharna'); return; }
+      }
       const prob = document.getElementById('urgentProblemInput').value.trim() || (cat + ' needed urgently nearby.');
       const area = document.getElementById('urgentAreaInput').value.trim() || state.district;
-      if (window.fbUser && typeof window.fbSaveUrgentRequest === 'function') {
-        try {
-          await window.fbSaveUrgentRequest({ category: cat, problem: prob, area, status: 'pending' });
-        } catch (e) {}
-      }
-      showToast('Searching nearby On-Duty workers...');
-      setTimeout(() => triggerIncomingAlert(cat, '"' + prob + '"', area), 700);
+      if (!window.fbUser) { alert('Pehle login karein, phir request bhejein.'); return; }
+      if (typeof window.fbSaveUrgentRequest !== 'function') { alert('Firebase abhi load ho raha hai, thoda ruk kar phir dabayein.'); return; }
+      try {
+        showToast('Request bhej rahe hain...');
+        await window.fbSaveUrgentRequest({ category: cat, problem: prob, area, status: 'pending' });
+        showToast('Request bhej di gayi. On-Duty worker ke Accept ka intezaar karein.');
+        alert('Request bhej di gayi hai: ' + cat + '\nRing usi worker ko bajegi jo ye service deta hai aur On Duty hai.');
+      } catch (e) { alert('Request nahi gayi: ' + e.message); }
     }
 
     function renderSaved() {
@@ -1729,3 +1851,4 @@ async function signupWithEmail() {
   </script> 
 <script>(function(){var loc=location.href.replace(/#.*$/,"");var ATTR_NAMES=["data-product-id","data-productid","data-product_id","product-id","productid","product_id","data-source-entity-id","source-entity-id","source_entity_id","data-product","data-metadata","data-meta"];var DATASET_KEYS=["productId","productid","product_id","sourceEntityId","sourceentityid","source_entity_id","product","metadata","meta"];function readProductId(value){if(typeof value!=="string"||value.length===0)return null;if(/^[0-9]{6,}$/.test(value))return value;var match=value.match(/(?:product(?:_|-)?id|source(?:_|-)?entity(?:_|-)?id)["'=:\s]+([0-9]{6,})/i);return match?match[1]:null}function extractProductId(start){for(var node=start;node&&node!==document.body;node=node.parentElement){for(var i=0;i<ATTR_NAMES.length;i++){var attrValue=node.getAttribute&&node.getAttribute(ATTR_NAMES[i]);var attrProductId=readProductId(attrValue);if(attrProductId)return attrProductId}var dataset=node.dataset||null;if(dataset){for(var j=0;j<DATASET_KEYS.length;j++){var dataValue=dataset[DATASET_KEYS[j]];var dataProductId=readProductId(dataValue);if(dataProductId)return dataProductId}}}return null}function isInlineMediaSlotElement(node){return !!(node&&node.getAttribute&&node.getAttribute("data-clippy-inline-media-slot")!==null)}function findInlineMediaSlot(start){for(var node=start;node&&node!==document.body;node=node.parentElement){if(isInlineMediaSlotElement(node))return node}return null}function readInlineMediaUrl(node){if(!node)return null;return node.getAttribute&&((node.getAttribute("data-clippy-inline-media-url")||node.getAttribute("data-url")||node.getAttribute("data_url")))||node.href||null}function stripHash(url){return String(url).replace(/#.*$/,"")}function urlsMatch(a,b){if(!a||!b)return false;try{return stripHash(new URL(a,loc).href)===stripHash(new URL(b,loc).href)}catch(_){return stripHash(a)===stripHash(b)}}function isFirstPartyReelUrl(value){try{var url=new URL(value,loc);if(url.protocol!=="https:")return false;var host=url.hostname.toLowerCase();var supported=host==="instagram.com"||host.endsWith(".instagram.com")||host==="facebook.com"||host.endsWith(".facebook.com");return supported&&/\/reels?\//i.test(url.pathname)}catch(_){return false}}function isInlineMediaUrlClick(node,href){var slot=findInlineMediaSlot(node);if(!slot)return false;var slotUrl=readInlineMediaUrl(slot);if(slotUrl)return urlsMatch(href,slotUrl);return isFirstPartyReelUrl(href)}function findDataHref(start){for(var node=start;node&&node!==document.body;node=node.parentElement){if(node.getAttribute){var href=node.getAttribute("data-href")||node.getAttribute("data-url");if(href)return{href:href,node:node}}}return null}var nativeOpen=window.open;window.open=function(url){if(parent!==window&&typeof url==="string"&&/^https?:\/\//.test(url)){if(navigator.userActivation&&navigator.userActivation.isActive)parent.postMessage({type:"ecto:usercontent-link-click",href:url},"*");return null}return nativeOpen?nativeOpen.apply(window,arguments):null};document.addEventListener("click",function(e){var target=e.target instanceof Element?e.target:null;if(!target)return;if(parent===window)return;var a=target.closest?target.closest("a[href]"):null;if(a&&a.href&&/^https?:\/\//.test(a.href)&&a.href.replace(/#.*$/,"")!==loc){if(isInlineMediaUrlClick(a,a.href))return;var productId=extractProductId(target)||extractProductId(a);if(productId){e.preventDefault();parent.postMessage({type:"ecto-artifact-link-click",productId:productId},"*");return}e.preventDefault();parent.postMessage({type:"ecto:usercontent-link-click",href:a.href},"*");return}var dataHref=findDataHref(target);if(dataHref&&/^https?:\/\//.test(dataHref.href)&&dataHref.href.replace(/#.*$/,"")!==loc){if(isInlineMediaUrlClick(dataHref.node,dataHref.href))return;e.preventDefault();parent.postMessage({type:"ecto:usercontent-link-click",href:dataHref.href},"*")}},true)})();</script><script>(function(){var FOCUS_TYPE="ecto:artifact-focus-request";var CLOSE_TYPE="ecto:artifact-close-request";function focusArtifactDocument(){var body=document.body;if(!body)return;try{window.focus();}catch(e){}if(!body.hasAttribute("tabindex"))body.setAttribute("tabindex","-1");try{body.focus({preventScroll:true});}catch(e){try{body.focus();}catch(e2){}}}window.addEventListener("message",function(event){if(event.source!==window.parent)return;var data=event.data;if(!data||typeof data!=="object"||data.type!==FOCUS_TYPE)return;if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",focusArtifactDocument,{once:true});return;}focusArtifactDocument();});window.addEventListener("keydown",function(event){if(event.key!=="Escape")return;window.setTimeout(function(){if(event.defaultPrevented)return;window.parent.postMessage({type:CLOSE_TYPE},"*");},0);});})();</script></body>
 </html>
+
