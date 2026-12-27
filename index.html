@@ -453,12 +453,14 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
 
     window.fbSaveListing = async function(entry) {
       if (!window.fbUser) return false;
-      await addDoc(collection(fbDb, 'listings'), {
-        ...entry,
+      const { fatherPrivate, ...publicEntry } = entry;
+      const ref = await addDoc(collection(fbDb, 'listings'), {
+        ...publicEntry,
         uid: window.fbUser.uid,
         userPhone: window.fbUser.phoneNumber,
         createdAt: serverTimestamp()
       });
+      try { await setDoc(doc(fbDb, 'listing_private', ref.id), { fatherPrivate: fatherPrivate || '', uid: window.fbUser.uid }); } catch (e) { console.error(e); }
       return true;
     };
 
@@ -3085,7 +3087,7 @@ async function loadAll(force){
   if(cache&&!force)return cache;
   var r=await Promise.all([fetchCol("listings"),fetchCol("worker_profiles")]);
   var seen={},all=[];
-  r[0].concat(r[1]).forEach(function(o){
+  r[0].filter(function(o){return String(o.status||"").toLowerCase()==="approved";}).concat(r[1]).forEach(function(o){
     var k=(pick(o,["email","ownerEmail"])+"|"+serviceOf(o)+"|"+nameOf(o)).toLowerCase();
     if(!seen[k]){seen[k]=1;all.push(o);}
   });
