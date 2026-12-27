@@ -3292,6 +3292,113 @@ async function cleanDetails(){
 new MutationObserver(function(){setTimeout(cleanDetails,150);}).observe(document.documentElement,{childList:true,subtree:true});
 setInterval(cleanDetails,1500);
 })();
+</script><script>
+(function(){
+"use strict";
+var PROJECT="meraarea-78b05";
+var OWNER_EMAIL="hfizhaider@gmail.com";
+function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+function fv(f){
+  if(!f)return "";
+  if(f.stringValue!==undefined)return f.stringValue;
+  if(f.integerValue!==undefined)return Number(f.integerValue);
+  if(f.doubleValue!==undefined)return Number(f.doubleValue);
+  if(f.booleanValue!==undefined)return f.booleanValue;
+  if(f.timestampValue!==undefined)return f.timestampValue;
+  if(f.arrayValue)return (f.arrayValue.values||[]).map(fv).join(", ");
+  if(f.mapValue){var o={},m=f.mapValue.fields||{};Object.keys(m).forEach(function(k){o[k]=fv(m[k]);});return JSON.stringify(o);}
+  return "";
+}
+async function fetchListings(){
+  try{
+    var res=await fetch("https://firestore.googleapis.com/v1/projects/"+PROJECT+"/databases/(default)/documents/listings?pageSize=1000");
+    if(!res.ok)return [];
+    var data=await res.json();
+    return (data.documents||[]).map(function(d){
+      var o={_id:d.name.split("/").pop()},fields=d.fields||{};
+      Object.keys(fields).forEach(function(k){o[k]=fv(fields[k]);});
+      return o;
+    });
+  }catch(e){return [];}
+}
+function isOwner(){return window.fbUser&&window.fbUser.email&&window.fbUser.email.toLowerCase()===OWNER_EMAIL;}
+function closeBox(){var b=document.getElementById("maPendingList");if(b)b.remove();}
+window.maClosePendingList=closeBox;
+window.maPendingAction=async function(id,action,btn){
+  if(action==="remove"&&!confirm("Pakka hata dun? Ye listing hamesha ke liye chali jayegi."))return;
+  btn.textContent="Ruko...";
+  try{
+    var url="https://firestore.googleapis.com/v1/projects/"+PROJECT+"/databases/(default)/documents/listings/"+id;
+    var res;
+    if(action==="add"){
+      res=await fetch(url+"?updateMask.fieldPaths=status",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({fields:{status:{stringValue:"approved"}}})});
+    }else{
+      res=await fetch(url,{method:"DELETE"});
+    }
+    if(!res.ok)throw new Error("fail");
+    alert(action==="add"?"✅ Add ho gaya! Ab ye listing sabko dikhegi.":"🗑️ Hata diya gaya.");
+    window.maOpenPendingList();
+  }catch(e){
+    btn.textContent=action==="add"?"✅ Add Karo":"🗑️ Hatao";
+    alert("Kaam nahi hua, dobara try karo.");
+  }
+};
+window.maOpenPendingList=async function(){
+  if(!isOwner()){alert("Ye sirf owner ke liye hai.");return;}
+  closeBox();
+  var wrap=document.createElement("div");
+  wrap.id="maPendingList";
+  wrap.style.cssText="position:fixed;inset:0;background:rgba(6,40,26,.72);z-index:99999;overflow:auto;padding:18px 14px;";
+  wrap.innerHTML='<div style="max-width:540px;margin:20px auto;background:#F7FBF8;border-radius:24px;padding:20px;">'+
+  '<div style="text-align:center;"><div style="font-size:40px;">⏳</div>'+
+  '<div style="font-size:23px;font-weight:900;color:#0C432E;">Pending Service</div>'+
+  '<div style="color:#5B6B60;font-size:13px;margin:4px 0 14px;">Jo captain tumhare faisle ka intezaar kar rahe hain</div></div>'+
+  '<div id="maPendingItems" style="text-align:center;padding:20px;">Dekh raha hoon...</div>'+
+  '<button onclick="maClosePendingList()" style="width:100%;padding:15px;margin-top:14px;background:#126344;color:#fff;border:none;border-radius:15px;font-weight:900;">Band Karein</button></div>';
+  document.body.appendChild(wrap);
+  var listings=await fetchListings();
+  var pending=listings.filter(function(o){
+    return String(o.status||o.approvalStatus||"").toLowerCase()!=="approved";
+  });
+  var box=document.getElementById("maPendingItems");
+  if(!box)return;
+  if(!pending.length){
+    box.innerHTML='<div style="font-size:38px;">✅</div><div style="font-weight:900;color:#0C432E;margin-top:8px;">Koi pending nahi hai</div><div style="color:#5B6B60;font-size:13px;">Sab captain ka faisla ho chuka hai</div>';
+    return;
+  }
+  box.style.textAlign="left";
+  box.innerHTML='<div style="font-weight:900;color:#126344;margin-bottom:8px;">Kul '+pending.length+' pending hain</div>'+
+  pending.map(function(o){
+    var service=o.categoryName||o.category||o.service||o.services||o.type||"";
+    var jagah=[o.locality,o.district,o.state,o.pincode].filter(Boolean).join(", ");
+    return '<div style="background:#fff;border-radius:16px;padding:14px;margin:10px 0;box-shadow:0 3px 12px rgba(0,0,0,.06);">'+
+    '<div style="font-size:18px;font-weight:900;color:#0C432E;">'+esc(o.name||o.title||"Naam nahi likha")+'</div>'+
+    (service?'<div style="margin-top:5px;">🔧 <b>Service:</b> '+esc(service)+'</div>':'')+
+    (jagah?'<div style="margin-top:3px;">📍 <b>Jagah:</b> '+esc(jagah)+'</div>':'')+
+    ((o.phone||o.mobile)?'<div style="margin-top:3px;">📞 <b>Number:</b> '+esc(o.phone||o.mobile)+'</div>':'')+
+    (o.hours?'<div style="margin-top:3px;">🕐 <b>Time / Note:</b> '+esc(o.hours)+'</div>':'')+
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;">'+
+    '<button onclick="maPendingAction(\''+o._id+'\',\'add\',this)" style="padding:13px;background:#16A34A;color:#fff;border:none;border-radius:13px;font-weight:900;">✅ Add Karo</button>'+
+    '<button onclick="maPendingAction(\''+o._id+'\',\'remove\',this)" style="padding:13px;background:#DC2626;color:#fff;border:none;border-radius:13px;font-weight:900;">🗑️ Hatao</button>'+
+    '</div></div>';
+  }).join("");
+};
+function addButton(){
+  if(!isOwner())return;
+  if(document.getElementById("maPendingBtn"))return;
+  var btns=[].slice.call(document.querySelectorAll("button"));
+  var ownerBtn=btns.filter(function(b){return b.textContent.indexOf("Owner Dashboard")>-1;})[0];
+  if(!ownerBtn)return;
+  var btn=document.createElement("button");
+  btn.id="maPendingBtn";
+  btn.textContent="⏳ Pending Service Dekho";
+  btn.style.cssText="width:100%;padding:15px;margin-top:10px;background:#FFF7E6;color:#92400E;border:2px solid #F59E0B;border-radius:15px;font-size:16px;font-weight:900;cursor:pointer;";
+  btn.onclick=window.maOpenPendingList;
+  ownerBtn.parentNode.insertBefore(btn,ownerBtn.nextSibling);
+}
+new MutationObserver(function(){setTimeout(addButton,120);}).observe(document.documentElement,{childList:true,subtree:true});
+setInterval(addButton,1500);
+})();
 </script>
 </body>
 </html>
