@@ -2968,6 +2968,209 @@ document.addEventListener("input",function(){setTimeout(showSearch,160);});
 setInterval(showSearch,1800);
 setTimeout(showSearch,800);
 })();
+</script><script>
+(function(){
+"use strict";
+var PROJECT="meraarea-78b05";
+var OWNER_EMAIL="hfizhaider@gmail.com";
+var style=document.createElement("style");
+style.textContent="#maServerListings2,#maServerListings3,#maServerListings4,#maServerListings5{display:none !important;}";
+document.head.appendChild(style);
+var GROUPS=[
+["tuition","tution","teacher","home tutor","tutor","padhai","ustad","शिक्षक","ट्यूशन"],
+["plumber","plumbing","nal","sanitary","pipe","tap","टोंटी","नल"],
+["electrician","bijli","electric","wiring","fan","light","बिजली"],
+["carpenter","badhai","lakdi","furniture","बढ़ई"],
+["painter","paint","rang","पेंटर"],
+["ac","air conditioner","fridge","refrigerator","cooler"],
+["mechanic","mistri","repair","garage","मिस्त्री"],
+["tailor","darzi","silai","दर्जी"],
+["barber","salon","baal","hair","नाई"],
+["cleaner","safai","cleaning","सफाई"],
+["driver","driving","chalak","ड्राइवर"],
+["cook","khana","bawarchi","chef","रसोइया"],
+["mason","raj mistri","chunai","राज मिस्त्री"],
+["welder","welding","lohar"],
+["mobile","phone repair","mobile repair"],
+["bike","motorcycle","scooter","बाइक"],
+["car","gaadi","gadi","कार"]
+];
+var MASTER=["AC Repair", "Ambulance", "Architect", "Astrologer", "ATM", "Auto Rickshaw", "Bakery", "Barber Salon", "Beauty Parlour", "Bike Repair", "Bike Wash", "Biryani Hotel", "Book Shop", "Borewell", "Bus Stand", "Cafe", "Cake Shop", "Car Garage", "Car Wash", "Carpenter", "Catering", "Cement Shop", "Chicken Shop", "Clinic", "Clothes Shop", "Coaching Centre", "Cold Drink Shop", "Computer Repair", "Courier", "Crockery Shop", "Cycle Repair", "Dairy", "Dance Class", "Dentist", "Dhaba", "Doctor", "Driver", "Dry Cleaner", "Electrician", "Electronics Shop", "Event Planner", "Fashion Designer", "Fertilizer Shop", "Fish Shop", "Florist", "Furniture Shop", "Gas Agency", "General Store", "Gift Shop", "Glass Shop", "Grocery Store", "Gym", "Hardware Shop", "Home Tutor", "Hospital", "Hotel", "House Cleaning", "Ice Cream Shop", "Interior Designer", "Internet Cafe", "Iron Shop", "Jewellery Shop", "Juice Centre", "Kiryana Store", "Kitchen Items", "Labour", "Laundry", "Lawyer", "Library", "Lodge", "Maid Service", "Marriage Hall", "Mason Raj Mistri", "Meat Shop", "Mechanic", "Medical Store", "Milk Dairy", "Mobile Recharge", "Mobile Repair", "Money Transfer", "Music Class", "Mutton Shop", "Nursery Plants", "Painter", "Pan Shop", "Petrol Pump", "Pharmacy", "Photo Studio", "Plumber", "Plywood Shop", "Printing Press", "Property Dealer", "Puncture Repair", "Restaurant", "Roof Repair", "Salon", "Sanitary Shop", "School", "Security Guard", "Shoe Shop", "Solar Panel", "Stationery Shop", "Sweet Shop", "Tailor Darzi", "Tea Stall", "Teacher", "Tent House", "Tiffin Service", "Tiles Shop", "Tractor Repair", "Travel Agency", "Truck Repair", "Tuition", "TV Repair", "Tyre Shop", "Vegetable Shop", "Veterinary Doctor", "Water Tank Cleaning", "Welder", "Xerox Photocopy", "Yoga Class"];
+function expand(q){
+  var terms=[q];
+  GROUPS.forEach(function(g){
+    if(g.some(function(w){return q.indexOf(w)>-1||w.indexOf(q)>-1;}))terms=terms.concat(g);
+  });
+  return terms;
+}
+function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");}
+function pick(o,keys){for(var i=0;i<keys.length;i++){var v=o[keys[i]];if(v!==undefined&&v!==null&&String(v).trim()!=="")return Array.isArray(v)?v.join(", "):String(v);}return "";}
+function fv(f){
+  if(!f)return "";
+  if(f.stringValue!==undefined)return f.stringValue;
+  if(f.integerValue!==undefined)return Number(f.integerValue);
+  if(f.doubleValue!==undefined)return Number(f.doubleValue);
+  if(f.booleanValue!==undefined)return f.booleanValue;
+  if(f.timestampValue!==undefined)return f.timestampValue;
+  if(f.arrayValue)return (f.arrayValue.values||[]).map(fv);
+  if(f.mapValue){var o={},m=f.mapValue.fields||{};Object.keys(m).forEach(function(k){o[k]=fv(m[k]);});return o;}
+  return "";
+}
+async function fetchCol(name){
+  try{
+    var res=await fetch("https://firestore.googleapis.com/v1/projects/"+PROJECT+"/databases/(default)/documents/"+name+"?pageSize=1000");
+    if(!res.ok)return [];
+    var data=await res.json();
+    return (data.documents||[]).map(function(d){
+      var o={_id:d.name.split("/").pop(),_from:name,_created:d.createTime||""},fields=d.fields||{};
+      Object.keys(fields).forEach(function(k){o[k]=fv(fields[k]);});
+      return o;
+    });
+  }catch(e){return [];}
+}
+function serviceOf(o){return pick(o,["services","category","service","type","work","profession"]);}
+function nameOf(o){return pick(o,["name","title","shopName","businessName","ownerName","fullName","displayName"])||"Naam nahi likha";}
+function card(o){
+  var service=serviceOf(o),place=pick(o,["district","area","city","location","address"]);
+  var phone=pick(o,["phone","mobile","contact","whatsapp","number","phoneNumber"]);
+  var status=pick(o,["status","approvalStatus"]);
+  return '<div style="background:#fff;border-radius:16px;padding:14px;margin:10px 0;box-shadow:0 3px 12px rgba(0,0,0,.06);text-align:left;">'+
+  '<div style="font-size:18px;font-weight:900;color:#0C432E;">'+esc(nameOf(o))+'</div>'+
+  (service?'<div style="margin-top:5px;">🔧 <b>Service:</b> '+esc(service)+'</div>':'')+
+  (place?'<div style="margin-top:3px;">📍 <b>Jagah:</b> '+esc(place)+'</div>':'')+
+  (phone?'<div style="margin-top:3px;">📞 <b>Number:</b> '+esc(phone)+'</div>':'')+
+  (status?'<div style="margin-top:3px;">📌 <b>Status:</b> '+esc(status)+'</div>':'')+
+  (phone?'<a href="tel:'+esc(phone)+'" style="display:block;text-align:center;background:#126344;color:#fff;padding:11px;border-radius:12px;font-weight:800;text-decoration:none;margin-top:10px;">📞 Call Karein</a>':'')+
+  '</div>';
+}
+var cache=null,lastSig="";
+async function loadAll(force){
+  if(cache&&!force)return cache;
+  var r=await Promise.all([fetchCol("listings"),fetchCol("worker_profiles")]);
+  var seen={},all=[];
+  r[0].concat(r[1]).forEach(function(o){
+    var k=(pick(o,["email","ownerEmail"])+"|"+serviceOf(o)+"|"+nameOf(o)).toLowerCase();
+    if(!seen[k]){seen[k]=1;all.push(o);}
+  });
+  cache=all;
+  return cache;
+}
+window.maPickService=function(s){
+  var main=document.getElementById("mainContent");
+  if(!main)return;
+  var inputs=[].slice.call(main.querySelectorAll("input"));
+  var input=inputs.filter(function(i){return (i.placeholder||"").toLowerCase().match(/search|khoj|service|plumber|dukaan/);})[0]||inputs[inputs.length-1];
+  if(input){input.value=s;input.dispatchEvent(new Event("input",{bubbles:true}));}
+  lastSig="";
+  setTimeout(show,150);
+};
+async function show(){
+  try{
+    var main=document.getElementById("mainContent");
+    if(!main)return;
+    var txt=main.textContent||"";
+    if(txt.indexOf("approved listing")<0&&txt.indexOf("MILTI JULTI")<0)return;
+    var inputs=[].slice.call(main.querySelectorAll("input"));
+    var input=inputs.filter(function(i){return (i.placeholder||"").toLowerCase().match(/search|khoj|service|plumber|dukaan/);})[0]||inputs[inputs.length-1];
+    var q=input?input.value.trim().toLowerCase():"";
+    var all=await loadAll();
+    var terms=q?expand(q):[];
+    function matches(o){
+      if(!q)return true;
+      var hay=JSON.stringify(o).toLowerCase();
+      if(terms.some(function(t){return t&&hay.indexOf(t)>-1;}))return true;
+      var words=(serviceOf(o)+" "+nameOf(o)).toLowerCase().split(/[^a-z0-9\u0900-\u097F]+/);
+      return words.some(function(w){return w.indexOf(q)===0;});
+    }
+    var showList=all.filter(matches);
+    var services=[];
+    var pool=MASTER.slice();
+    all.forEach(function(o){var s=serviceOf(o);if(s&&pool.indexOf(s)<0)pool.push(s);});
+    pool.forEach(function(s){
+      var words=s.toLowerCase().split(/[^a-z0-9\u0900-\u097F]+/);
+      if(q&&(words.some(function(w){return w.indexOf(q)===0;})||s.toLowerCase().indexOf(q)===0))services.push(s);
+    });
+    services=services.slice(0,24);
+    var sig=q+"|"+showList.length+"|"+services.join(",");
+    var old=document.getElementById("maServerListings6");
+    if(old&&sig===lastSig)return;
+    lastSig=sig;
+    if(old)old.remove();
+    var box=document.createElement("div");
+    box.id="maServerListings6";
+    box.style.cssText="margin:12px 0;";
+    var chips=q&&services.length?'<div style="margin:8px 0;">'+services.map(function(s){
+      return '<button onclick="maPickService(this.dataset.s)" data-s="'+esc(s)+'" style="background:#EAF5EE;color:#126344;border:1px solid #BFE3CD;padding:9px 14px;border-radius:999px;font-weight:800;margin:3px;">🔎 '+esc(s)+'</button>';
+    }).join("")+'</div>':'';
+    box.innerHTML=chips+'<div style="font-weight:900;color:#126344;margin:8px 0;">🏪 Server wali listing ('+showList.length+')</div>'+
+      (showList.length?showList.map(card).join(""):
+      '<div style="background:#FFF7E6;border-radius:14px;padding:13px;">Server par kul '+all.length+' hai, lekin "'+esc(q)+'" se match nahi hua.</div>');
+    main.appendChild(box);
+  }catch(e){}
+}
+/* Owner ko pending notification */
+var shownPending={};
+async function docUrl(id){return "https://firestore.googleapis.com/v1/projects/"+PROJECT+"/databases/(default)/documents/listings/"+id;}
+window.maApproveListing=async function(id,btn){
+  btn.textContent="Add ho raha hai...";
+  try{
+    var res=await fetch(await docUrl(id)+"?updateMask.fieldPaths=status",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({fields:{status:{stringValue:"approved"}}})});
+    if(!res.ok)throw new Error("fail");
+    closePending();
+    alert("✅ Add ho gaya! Ab ye listing sabko dikhegi.");
+    cache=null;lastSig="";setTimeout(show,300);
+  }catch(e){btn.textContent="✅ Add Karo";alert("Add nahi hua, dobara try karo.");}
+};
+window.maRemoveListing=async function(id,btn){
+  if(!confirm("Pakka hata dun? Ye listing hamesha ke liye chali jayegi."))return;
+  btn.textContent="Hat raha hai...";
+  try{
+    var res=await fetch(await docUrl(id),{method:"DELETE"});
+    if(!res.ok)throw new Error("fail");
+    closePending();
+    alert("🗑️ Hata diya gaya.");
+    cache=null;lastSig="";setTimeout(show,300);
+  }catch(e){btn.textContent="🗑️ Hatao";alert("Hataya nahi gaya, dobara try karo.");}
+};
+function closePending(){var b=document.getElementById("maPendingBox");if(b)b.remove();}
+window.maLaterPending=function(id){shownPending[id]=1;closePending();};
+async function checkPending(){
+  try{
+    if(!window.fbUser||!window.fbUser.email||window.fbUser.email.toLowerCase()!==OWNER_EMAIL)return;
+    if(document.getElementById("maPendingBox"))return;
+    var listings=await fetchCol("listings");
+    var pending=listings.filter(function(o){
+      var s=pick(o,["status","approvalStatus"]).toLowerCase();
+      return s!=="approved"&&!shownPending[o._id];
+    });
+    if(!pending.length)return;
+    var o=pending[0];
+    var wrap=document.createElement("div");
+    wrap.id="maPendingBox";
+    wrap.style.cssText="position:fixed;inset:0;background:rgba(6,40,26,.72);z-index:99999;overflow:auto;padding:18px 14px;";
+    wrap.innerHTML='<div style="max-width:500px;margin:30px auto;background:#fff;border-radius:24px;padding:22px;box-shadow:0 18px 50px rgba(0,0,0,.35);">'+
+    '<div style="text-align:center;"><div style="font-size:42px;">🔔</div>'+
+    '<div style="font-size:22px;font-weight:900;color:#0C432E;">Nayi Service Aayi Hai!</div>'+
+    '<div style="color:#5B6B60;font-size:13px;margin:4px 0 14px;">Check karke Add karo ya Hatao'+(pending.length>1?' (kul '+pending.length+' pending hain)':'')+'</div></div>'+
+    card(o)+
+    (pick(o,["description","desc","about"])?'<div style="background:#F7FBF8;border-radius:12px;padding:12px;margin:10px 0;">'+esc(pick(o,["description","desc","about"]))+'</div>':'')+
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;">'+
+    '<button onclick="maApproveListing(\''+o._id+'\',this)" style="padding:15px;background:#16A34A;color:#fff;border:none;border-radius:15px;font-size:16px;font-weight:900;">✅ Add Karo</button>'+
+    '<button onclick="maRemoveListing(\''+o._id+'\',this)" style="padding:15px;background:#DC2626;color:#fff;border:none;border-radius:15px;font-size:16px;font-weight:900;">🗑️ Hatao</button>'+
+    '</div>'+
+    '<button onclick="maLaterPending(\''+o._id+'\')" style="width:100%;padding:13px;margin-top:10px;background:#EAF5EE;color:#126344;border:none;border-radius:15px;font-weight:900;">Baad Me Dekhunga</button>'+
+    '</div>';
+    document.body.appendChild(wrap);
+    if(navigator.vibrate)navigator.vibrate([200,100,200]);
+  }catch(e){}
+}
+new MutationObserver(function(){setTimeout(show,90);}).observe(document.documentElement,{childList:true,subtree:true});
+document.addEventListener("input",function(){setTimeout(show,160);});
+setInterval(show,1800);
+setTimeout(show,800);
+setTimeout(checkPending,2500);
+setInterval(checkPending,20000);
+})();
 </script>
 </body>
 </html>
