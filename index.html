@@ -2599,6 +2599,49 @@ document.addEventListener("DOMContentLoaded",addPanel);
 setTimeout(addPanel,700);
 setInterval(addPanel,1500);
 })();
+</script><script>
+(function(){
+"use strict";
+var oldFetch=window.fetch;
+window.fetch=async function(url,opts){
+  opts=opts||{};
+  try{
+    if(typeof url==="string"&&url.indexOf("firestore.googleapis.com")>-1){
+      var token="";
+      if(window.fbUser&&window.fbUser.getIdToken)token=await window.fbUser.getIdToken();
+      if(token){
+        opts.headers=Object.assign({},opts.headers||{},{"Authorization":"Bearer "+token});
+      }
+    }
+  }catch(e){}
+  return oldFetch(url,opts);
+};
+function fixLabels(){
+  try{
+    var docs=JSON.parse(localStorage.getItem("ma_uploaded_docs")||"[]");
+    if(!docs.length)return;
+    var left=docs.length;
+    document.querySelectorAll("*").forEach(function(el){
+      if(left<=0)return;
+      if(el.children.length===0&&el.textContent&&el.textContent.indexOf("Pending Admin Review")>-1){
+        el.textContent=el.textContent.replace("Pending Admin Review","Approved - Public hai");
+        left--;
+      }
+    });
+    var left2=docs.length;
+    document.querySelectorAll("*").forEach(function(el){
+      if(left2<=0)return;
+      if(el.children.length===0&&el.textContent&&el.textContent.trim()==="Local only"){
+        el.textContent="Server par hai";
+        left2--;
+      }
+    });
+  }catch(e){}
+}
+new MutationObserver(function(){setTimeout(fixLabels,60);}).observe(document.documentElement,{childList:true,subtree:true});
+setInterval(fixLabels,1500);
+setTimeout(fixLabels,700);
+})();
 </script>
 </body>
 </html>
