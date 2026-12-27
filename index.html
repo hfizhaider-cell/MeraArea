@@ -3918,6 +3918,40 @@ function run(){
 }
 run();setInterval(run,1000);
 })();
+</script><style>
+/* ===== MeraArea Final Design ===== */
+body{background:#F4F7F4!important}
+.app-shell{background:#F9FBF9!important}
+header{padding:14px 16px!important}
+#mainContent{padding:14px 16px 20px!important}
+#logged-in-bar{display:none!important}
+button{min-height:46px;border-radius:14px!important;font-weight:700}
+header button,nav button{min-height:40px}
+input,select,textarea{min-height:52px;border-radius:14px!important;padding:13px 15px!important;font-size:15px!important;background:#fff!important;border:1px solid #DFEAE2!important;box-shadow:none!important}
+textarea{min-height:88px}
+#email-login-area input{margin-bottom:10px!important}
+#email-login-area button{height:52px;width:100%;font-size:15px;margin-top:8px!important}
+#splash-login-box{border-radius:24px!important;padding:20px!important}
+#mainContent>div,#mainContent>button{border-radius:20px!important}
+#mainContent .shadow-sm,#mainContent .shadow-md{box-shadow:0 6px 22px rgba(12,67,46,.07)!important;border:1px solid #E4EEE7!important}
+nav{height:72px;padding:8px 6px!important;border-radius:22px 22px 0 0;box-shadow:0 -6px 24px rgba(12,67,46,.10)!important}
+.nav-btn{flex:1;min-height:56px!important;border-radius:16px!important}
+#modalSheet{border-radius:28px 28px 0 0!important;padding:22px!important}
+#modalSheet button{min-height:50px}
+</style>
+<script>
+(function(){
+function fix(){
+ document.querySelectorAll('#mainContent button').forEach(function(b){
+  var t=(b.textContent||'').trim();
+  if(['Call','Chat','Details'].includes(t)){b.style.flex='1';b.style.height='48px';}
+  if(t.includes('Request Urgent')||t.includes('Send Request')||t.includes('Add Your Service')||t.includes('Apni Service')){b.style.width='100%';b.style.height='54px';}
+ });
+ var bar=document.getElementById('logged-in-bar');
+ if(bar)bar.style.display='none';
+}
+fix();setInterval(fix,800);
+})();
 </script>
 </body>
 </html>
