@@ -3776,6 +3776,148 @@ function run(){
 run();setInterval(run,1200);
 new MutationObserver(function(){setTimeout(run,150);}).observe(document.documentElement,{childList:true,subtree:true});
 })();
+</script><script>
+(function(){
+"use strict";
+function norm(el){return (el.textContent||"").replace(/\s+/g," ").trim();}
+function smallest(match){
+ var all=[].slice.call(document.querySelectorAll("div,button,a,section,h1,h2,h3,p,span"));
+ var hits=all.filter(match);
+ return hits.filter(function(el){return !hits.some(function(o){return o!==el&&el.contains(o);});});
+}
+function addOnce(id,text,css,anchor,before){
+ if(document.getElementById(id)||!anchor||!anchor.parentNode)return;
+ var d=document.createElement("div");
+ d.id=id;d.textContent=text;d.style.cssText=css;
+ if(before)anchor.parentNode.insertBefore(d,anchor);
+ else anchor.parentNode.insertBefore(d,anchor.nextSibling);
+}
+function findText(txt,max){
+ return smallest(function(el){var t=norm(el);return t.indexOf(txt)>-1&&t.length<(max||200);})[0];
+}
+function run(){
+ document.body.style.background="#FBFDFB";
+ var email=document.getElementById("login-email");
+ var pass=document.getElementById("login-password");
+ if(email){
+  addOnce("ma-l1","Email Address","font-weight:800;color:#111827;margin:4px 0 7px;text-align:left;",email,true);
+  email.placeholder="✉️  Enter your email";
+  email.style.cssText+=";padding:15px;border-radius:13px;background:#fff;border:1px solid #E5ECE6;";
+ }
+ if(pass){
+  addOnce("ma-l2","Password","font-weight:800;color:#111827;margin:14px 0 7px;text-align:left;",pass,true);
+  pass.placeholder="🔒  Enter your password";
+  pass.style.cssText+=";padding:15px;border-radius:13px;background:#fff;border:1px solid #E5ECE6;";
+ }
+ var em=findText("Emergency 112",140);
+ if(em){
+  em.style.background="linear-gradient(90deg,#E11D2E,#F43F4E)";
+  em.style.borderRadius="16px";em.style.border="none";
+  em.querySelectorAll("*").forEach(function(c){c.style.color="#fff";});
+  if(norm(em).indexOf("Police")<0)em.textContent="📞  Emergency 112 / 108   |   Police • Ambulance • Fire   ›";
+ }
+ var urg=findText("Need Urgent Help Now?",340);
+ if(urg){
+  urg.style.background="linear-gradient(135deg,#064E36,#0B6B4A)";
+  urg.style.borderRadius="22px";urg.style.position="relative";
+  addOnce("ma-bell","🔔","position:absolute;right:20px;top:36px;font-size:52px;pointer-events:none;",urg,false);
+  var bell=document.getElementById("ma-bell");
+  if(bell&&bell.parentNode!==urg)urg.appendChild(bell);
+ }
+ var offer=findText("Want to offer a",240);
+ if(offer){
+  offer.style.background="#EFF8F1";offer.style.borderRadius="20px";
+  offer.style.border="1px solid #DDEEE2";offer.style.boxShadow="0 6px 22px rgba(17,24,39,.06)";
+ }
+ var SUB={"Home Repair":"Plumber • Electrician • Carpenter","Vehicles":"Mechanic • Tyre • Washing","Appliances":"AC • Fridge • TV Repair","Daily Needs":"Grocery • Tiffin • Salon","Personal Care":"Salon • Barber • Parlour","Education":"Tuition • Coaching • Teacher","Health":"Doctor • Pharmacy • Hospital","Events":"Tent • Catering • Decoration","Food":"Hotel • Dhaba • Bakery","Travel":"Taxi • Auto • Tour","Farming":"Tractor • Seeds • Labour","Other":"Aur bahut kuch"};
+ Object.keys(SUB).forEach(function(name,i){
+  smallest(function(el){var t=norm(el);return t.indexOf(name)===0&&/services/i.test(t)&&t.length<90;})
+  .forEach(function(card){
+   card.style.background="#fff";card.style.border="1px solid #EDF2ED";
+   card.style.borderRadius="20px";card.style.boxShadow="0 6px 22px rgba(17,24,39,.06)";
+   card.querySelectorAll("*").forEach(function(c){
+    if(c.children.length===0&&norm(c).indexOf(name)===0){c.style.color="#111827";c.style.fontWeight="800";}
+   });
+   if(!card.querySelector(".ma-sub")){
+    var s=document.createElement("div");s.className="ma-sub";s.textContent=SUB[name];
+    s.style.cssText="color:#6B7280;font-size:12px;margin-top:3px;font-weight:500;";
+    card.appendChild(s);
+   }
+  });
+ });
+ document.querySelectorAll("button").forEach(function(b){
+  var t=norm(b);
+  if(t==="Call"){b.style.background="#0B5C3F";b.style.color="#fff";b.style.borderRadius="12px";b.style.padding="13px";}
+  if(t==="Chat"){b.style.background="#E4F5E9";b.style.color="#0B5C3F";b.style.borderRadius="12px";b.style.padding="13px";}
+  if(t==="Details"){b.style.background="#fff";b.style.color="#0B5C3F";b.style.border="1.5px solid #0B5C3F";b.style.borderRadius="12px";b.style.padding="13px";}
+ });
+ var sendBtn=null;
+ document.querySelectorAll("button").forEach(function(b){
+  if(norm(b).indexOf("Send Request")>-1)sendBtn=b;
+ });
+ if(sendBtn){
+  sendBtn.style.background="linear-gradient(90deg,#064E36,#0B6B4A)";
+  sendBtn.style.color="#fff";sendBtn.style.borderRadius="16px";
+  sendBtn.style.padding="17px";sendBtn.style.fontWeight="800";sendBtn.style.width="100%";
+  addOnce("ma-trust","🛡️ Verified Workers  •  🕐 Fast Response  •  🔒 Your data is safe","text-align:center;color:#374151;font-size:12px;font-weight:600;margin:12px 0;",sendBtn,false);
+  var trust=document.getElementById("ma-trust");
+  if(trust)addOnce("ma-notify","🔔  Workers near you will be notified instantly via SMS & App.","background:#E4F5E9;color:#0B5C3F;border-radius:12px;padding:12px;font-size:13px;font-weight:600;",trust,false);
+ }
+ var wallet=findText("Kul kamai",560);
+ if(wallet){
+  wallet.style.background="linear-gradient(135deg,#064E36,#0B7A43)";
+  wallet.style.borderRadius="24px";wallet.style.border="none";
+  wallet.style.boxShadow="0 10px 28px rgba(6,78,54,.28)";
+  wallet.querySelectorAll("*").forEach(function(c){
+   if(c.children.length===0&&!/UPI|History|Owner/.test(norm(c)))c.style.color="#fff";
+  });
+ }
+ var worker=findText("Worker Mode",760);
+ if(worker){
+  worker.style.background="#fff";worker.style.border="1px solid #EDF2ED";
+  worker.style.borderRadius="22px";worker.style.boxShadow="0 6px 22px rgba(17,24,39,.06)";
+ }
+ document.querySelectorAll("button").forEach(function(b){
+  var t=norm(b);
+  if(/Duty ON|On Duty/i.test(t)&&t.length<25){
+   b.style.background="linear-gradient(90deg,#16A34A,#22C55E)";b.style.color="#fff";
+   b.style.borderRadius="999px";b.style.border="none";b.style.fontWeight="800";
+   b.style.boxShadow="0 6px 16px rgba(22,163,74,.35)";
+  }
+  if(/Duty OFF|Off Duty/i.test(t)&&t.length<25){
+   b.style.background="#E5E7EB";b.style.color="#374151";
+   b.style.borderRadius="999px";b.style.border="none";b.style.fontWeight="800";
+  }
+  if(t.indexOf("UPI se Commission")>-1){
+   b.style.background="linear-gradient(90deg,#16A34A,#22C55E)";b.style.color="#fff";
+   b.style.borderRadius="16px";b.style.padding="16px";b.style.fontWeight="800";b.style.width="100%";
+  }
+  if(t.indexOf("Owner: Paisa Mil Gaya")>-1){
+   b.style.background="#fff";b.style.color="#0B7A43";b.style.border="1.5px solid #BFE8CD";
+   b.style.borderRadius="16px";b.style.padding="15px";b.style.fontWeight="800";b.style.width="100%";
+  }
+  if(t.indexOf("Owner Dashboard")>-1){
+   b.style.background="linear-gradient(90deg,#064E36,#0B6B4A)";b.style.color="#fff";
+   b.style.borderRadius="16px";b.style.padding="17px";b.style.fontWeight="800";b.style.width="100%";
+  }
+  if(t.indexOf("Pending Service Dekho")>-1){
+   b.style.background="#FFF7D6";b.style.color="#111827";b.style.border="1.5px solid #F5D76E";
+   b.style.borderRadius="16px";b.style.padding="16px";b.style.fontWeight="800";b.style.width="100%";
+  }
+ });
+ var prof=findText("Credit",300);
+ if(prof&&norm(prof).indexOf("Logout")>-1){
+  prof.style.background="#fff";prof.style.border="1px solid #EDF2ED";
+  prof.style.borderRadius="22px";prof.style.boxShadow="0 6px 22px rgba(17,24,39,.06)";
+ }
+ document.querySelectorAll("input,select,textarea").forEach(function(i){
+  if(i.id!=="login-email"&&i.id!=="login-password"){
+   i.style.background="#fff";i.style.border="1px solid #E5ECE6";i.style.borderRadius="14px";
+  }
+ });
+}
+run();setInterval(run,1000);
+})();
 </script>
 </body>
 </html>
