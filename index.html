@@ -2792,6 +2792,182 @@ window.showToast=function(msg){
   }catch(e){if(oldToast)oldToast(msg);}
 };
 })();
+</script><script>
+(function(){
+"use strict";
+var PROJECT="meraarea-78b05";
+var OWNER_EMAIL="hfizhaider@gmail.com";
+var OWNER_PIN="786786";
+var DATA=null;
+function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+function pick(o,keys){for(var i=0;i<keys.length;i++){var v=o[keys[i]];if(v!==undefined&&v!==null&&String(v).trim()!=="")return Array.isArray(v)?v.join(", "):String(v);}return "";}
+function fv(f){
+  if(!f)return "";
+  if(f.stringValue!==undefined)return f.stringValue;
+  if(f.integerValue!==undefined)return Number(f.integerValue);
+  if(f.doubleValue!==undefined)return Number(f.doubleValue);
+  if(f.booleanValue!==undefined)return f.booleanValue;
+  if(f.timestampValue!==undefined)return f.timestampValue;
+  if(f.arrayValue)return (f.arrayValue.values||[]).map(fv);
+  if(f.mapValue){var o={},m=f.mapValue.fields||{};Object.keys(m).forEach(function(k){o[k]=fv(m[k]);});return o;}
+  return "";
+}
+async function fetchCol(name){
+  try{
+    var res=await fetch("https://firestore.googleapis.com/v1/projects/"+PROJECT+"/databases/(default)/documents/"+name+"?pageSize=1000");
+    if(!res.ok)return [];
+    var data=await res.json();
+    return (data.documents||[]).map(function(d){
+      var o={_id:d.name.split("/").pop(),_created:d.createTime||""},fields=d.fields||{};
+      Object.keys(fields).forEach(function(k){o[k]=fv(fields[k]);});
+      return o;
+    });
+  }catch(e){return [];}
+}
+function isToday(x){if(!x)return false;var d=new Date(x),n=new Date();return d.getFullYear()===n.getFullYear()&&d.getMonth()===n.getMonth()&&d.getDate()===n.getDate();}
+function shell(inner){
+  var old=document.getElementById("maVipBox");if(old)old.remove();
+  var wrap=document.createElement("div");
+  wrap.id="maVipBox";
+  wrap.style.cssText="position:fixed;inset:0;background:rgba(6,40,26,.72);z-index:99999;overflow:auto;padding:18px 14px;";
+  wrap.innerHTML='<div style="max-width:540px;margin:20px auto;background:#F7FBF8;border-radius:24px;padding:20px;box-shadow:0 18px 50px rgba(0,0,0,.35);">'+inner+'</div>';
+  document.body.appendChild(wrap);
+  wrap.scrollTop=0;
+}
+window.maCloseVip=function(){var b=document.getElementById("maVipBox");if(b)b.remove();};
+function personCard(o,kind){
+  var name=pick(o,["name","title","shopName","businessName","ownerName","owner","personName","fullName","customerName","workerName","displayName"])||"Naam nahi likha";
+  var service=pick(o,["services","category","service","type","work","profession","categoryName","serviceName"]);
+  var place=pick(o,["district","area","city","location","address","customerArea","workerArea"]);
+  var phone=pick(o,["phone","mobile","contact","whatsapp","number","phoneNumber","mobileNumber","customerPhone","workerPhone"]);
+  var email=pick(o,["email","ownerEmail","customerEmail","workerEmail"]);
+  var status=pick(o,["status","approvalStatus"]);
+  var desc=pick(o,["description","desc","about","problem","details","note"]);
+  var date=o._created?new Date(o._created).toLocaleDateString("en-IN"):"";
+  return '<div style="background:#fff;border-radius:16px;padding:14px;margin:10px 0;box-shadow:0 3px 12px rgba(0,0,0,.06);text-align:left;">'+
+  '<div style="font-size:18px;font-weight:900;color:#0C432E;">'+esc(name)+'</div>'+
+  (service?'<div style="margin-top:5px;">🔧 <b>Service:</b> '+esc(service)+'</div>':'')+
+  (place?'<div style="margin-top:3px;">📍 <b>Jagah:</b> '+esc(place)+'</div>':'')+
+  (phone?'<div style="margin-top:3px;">📞 <b>Number:</b> '+esc(phone)+'</div>':'')+
+  (email?'<div style="margin-top:3px;word-break:break-all;">✉️ '+esc(email)+'</div>':'')+
+  (status?'<div style="margin-top:3px;">📌 <b>Status:</b> '+esc(status)+'</div>':'')+
+  (desc?'<div style="margin-top:5px;color:#555;font-size:13px;">'+esc(desc)+'</div>':'')+
+  (date?'<div style="margin-top:3px;color:#888;font-size:12px;">📅 '+esc(date)+'</div>':'')+
+  (phone?'<a href="tel:'+esc(phone)+'" style="display:block;text-align:center;background:#126344;color:#fff;padding:11px;border-radius:12px;font-weight:800;text-decoration:none;margin-top:10px;">📞 Call Karein</a>':'')+
+  '</div>';
+}
+function detail(title,icon,list){
+  shell('<button onclick="maVipHome()" style="background:#EAF5EE;color:#126344;border:none;padding:10px 16px;border-radius:12px;font-weight:900;">← Wapas</button>'+
+  '<div style="text-align:center;margin:14px 0;"><div style="font-size:42px;">'+icon+'</div>'+
+  '<div style="font-size:24px;font-weight:900;color:#0C432E;">'+esc(title)+'</div>'+
+  '<div style="color:#5B6B60;">Kul '+list.length+'</div></div>'+
+  (list.length?list.map(function(o){return personCard(o);}).join(""):'<div style="text-align:center;padding:24px;">Abhi isme koi nahi hai</div>')+
+  '<button onclick="maCloseVip()" style="width:100%;padding:15px;margin-top:14px;background:#126344;color:#fff;border:none;border-radius:15px;font-weight:900;">Band Karein</button>');
+}
+window.maVipDetail=function(key){
+  if(!DATA)return;
+  var map={
+    total:["Total Log Jude Hain","👥",DATA.total],
+    workers:["Service Dene Wale","👷",DATA.workers],
+    listings:["Listings / Dukaan","🏪",DATA.listings],
+    orders:["Kul Order","📦",DATA.orders],
+    today:["Aaj Ke Order","📅",DATA.today],
+    pending:["Pending Order","⏳",DATA.pending],
+    accepted:["Accept, Pura Nahi","🔄",DATA.accepted],
+    completed:["Pura Hue Kaam","✅",DATA.completed]
+  };
+  var m=map[key];if(m)detail(m[0],m[1],m[2]);
+};
+function card(key,icon,label,value,color){
+  return '<button onclick="maVipDetail(\''+key+'\')" style="background:#fff;border:none;border-top:5px solid '+color+';border-radius:18px;padding:16px 10px;text-align:center;box-shadow:0 3px 12px rgba(0,0,0,.07);cursor:pointer;">'+
+  '<div style="font-size:30px;">'+icon+'</div>'+
+  '<div style="font-size:30px;font-weight:900;color:#0C432E;">'+value+'</div>'+
+  '<div style="font-size:12px;font-weight:800;color:#5B6B60;">'+label+'</div>'+
+  '<div style="font-size:11px;color:#126344;font-weight:800;margin-top:5px;">👆 Click karke dekho</div></button>';
+}
+window.maVipHome=function(){
+  if(!DATA)return;
+  shell('<div style="text-align:center;"><div style="font-size:44px;">👑</div>'+
+  '<div style="font-size:25px;font-weight:900;color:#0C432E;">Owner VIP Dashboard</div>'+
+  '<div style="color:#5B6B60;font-size:13px;margin:4px 0 16px;">Har box par click karo, andar sabki details milegi</div></div>'+
+  '<div style="display:grid;grid-template-columns:1fr 1fr;gap:11px;">'+
+  card("total","👥","Total Log Jude",DATA.total.length,"#0C432E")+
+  card("workers","👷","Service Dene Wale",DATA.workers.length,"#126344")+
+  card("listings","🏪","Listings / Dukaan",DATA.listings.length,"#E5B85C")+
+  card("orders","📦","Kul Order",DATA.orders.length,"#2563EB")+
+  card("today","📅","Aaj Ke Order",DATA.today.length,"#7C3AED")+
+  card("pending","⏳","Pending Order",DATA.pending.length,"#D97706")+
+  card("accepted","🔄","Accept, Pura Nahi",DATA.accepted.length,"#EA580C")+
+  card("completed","✅","Pura Hue Kaam",DATA.completed.length,"#16A34A")+
+  '</div>'+
+  '<button onclick="maCloseVip()" style="width:100%;padding:15px;margin-top:18px;background:#126344;color:#fff;border:none;border-radius:15px;font-size:16px;font-weight:900;">Band Karein</button>');
+};
+window.maOwnerDashboard=async function(){
+  if(!window.fbUser||!window.fbUser.email||window.fbUser.email.toLowerCase()!==OWNER_EMAIL){alert("Ye sirf owner ke liye hai.");return;}
+  var pin=prompt("Owner PIN likhein");
+  if(pin!==OWNER_PIN){alert("PIN galat hai.");return;}
+  shell('<div style="text-align:center;padding:34px;"><div style="font-size:44px;">👑</div><div style="font-weight:900;color:#0C432E;margin-top:10px;">VIP Dashboard khul raha hai...</div></div>');
+  var r=await Promise.all([fetchCol("worker_profiles"),fetchCol("listings"),fetchCol("urgent_requests"),fetchCol("users"),fetchCol("customers"),fetchCol("profiles")]);
+  var workers=r[0],listings=r[1],orders=r[2];
+  var seen={},total=[];
+  r[3].concat(r[4],r[5],workers).forEach(function(o){
+    var k=(pick(o,["email","ownerEmail"])||pick(o,["phone","mobile","number"])||o._id).toLowerCase();
+    if(!seen[k]){seen[k]=1;total.push(o);}
+  });
+  if(!r[3].length&&!r[4].length&&!r[5].length){
+    orders.forEach(function(o){
+      var k=(pick(o,["customerEmail"])||pick(o,["customerPhone","phone"])||pick(o,["customerName"])).toLowerCase();
+      if(k&&!seen[k]){seen[k]=1;total.push({name:pick(o,["customerName"]),phone:pick(o,["customerPhone","phone"]),email:pick(o,["customerEmail"]),district:pick(o,["district","area","location"]),_created:o._created});}
+    });
+  }
+  DATA={total:total,workers:workers,listings:listings,orders:orders,
+    today:orders.filter(function(o){return isToday(o._created);}),
+    pending:orders.filter(function(o){return o.status==="pending";}),
+    accepted:orders.filter(function(o){return o.status==="accepted";}),
+    completed:orders.filter(function(o){return o.status==="completed";})};
+  window.maVipHome();
+};
+/* Khojein search theek */
+var cache=null,lastSig="";
+async function loadListings(){
+  if(cache)return cache;
+  cache=await fetchCol("listings");
+  return cache;
+}
+async function showSearch(){
+  try{
+    var main=document.getElementById("mainContent");
+    if(!main)return;
+    var txt=main.textContent||"";
+    if(txt.indexOf("approved listing")<0&&txt.indexOf("MILTI JULTI")<0)return;
+    var inputs=[].slice.call(main.querySelectorAll("input"));
+    var input=inputs.filter(function(i){return (i.placeholder||"").toLowerCase().match(/search|khoj|service|plumber|dukaan/);})[0]||inputs[inputs.length-1];
+    var q=input?input.value.trim().toLowerCase():"";
+    var listings=await loadListings();
+    var show=listings.filter(function(o){
+      if(!q)return true;
+      var hay=(pick(o,["name","title","shopName","ownerName"])+" "+pick(o,["category","service","type","services"])+" "+pick(o,["district","area","city"])).toLowerCase();
+      return hay.indexOf(q)>-1||q.split(/\s+/).some(function(w){return w.length>2&&hay.indexOf(w)>-1;});
+    });
+    var sig=q+"|"+show.length+"|"+listings.length;
+    var old=document.getElementById("maServerListings2");
+    if(old&&sig===lastSig)return;
+    lastSig=sig;
+    if(old)old.remove();
+    var box=document.createElement("div");
+    box.id="maServerListings2";
+    box.style.cssText="margin:12px 0;";
+    box.innerHTML='<div style="font-weight:900;color:#126344;margin:8px 0;">🏪 Server wali listing ('+show.length+')</div>'+
+      (show.length?show.map(function(o){return personCard(o);}).join(""):
+      '<div style="background:#FFF7E6;border-radius:14px;padding:13px;">Server par kul '+listings.length+' listing hai, lekin "'+esc(q)+'" se match nahi hui.</div>');
+    main.appendChild(box);
+  }catch(e){}
+}
+new MutationObserver(function(){setTimeout(showSearch,90);}).observe(document.documentElement,{childList:true,subtree:true});
+document.addEventListener("input",function(){setTimeout(showSearch,160);});
+setInterval(showSearch,1800);
+setTimeout(showSearch,800);
+})();
 </script>
 </body>
 </html>
