@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#126344" />
+  <meta name="theme-color" content="#FFFFFF" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>MeraArea — आपके आसपास, आपकी हर ज़रूरत</title>
@@ -38,7 +38,7 @@
     * { -webkit-tap-highlight-color: transparent; }
     body {
       font-family: 'Inter', 'Noto Sans Devanagari', 'Noto Sans Telugu', 'Noto Sans Arabic', 'Noto Sans Bengali', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Malayalam', 'Noto Sans Gujarati', 'Noto Sans Gurmukhi', 'Noto Sans Oriya', system-ui, sans-serif;
-      background-color: #126344;
+      background-color: #FFFFFF;
       color: #26342D;
       margin: 0;
     }
@@ -3601,6 +3601,94 @@ function run(){
 run();setInterval(run,1200);
 new MutationObserver(function(){setTimeout(run,150);}).observe(document.documentElement,{childList:true,subtree:true});
 })();
-</script>
+</script<script>
+(function(){
+"use strict";
+var css=document.createElement("style");
+css.textContent=
+"html,body{background:#FFFFFF!important;}"+
+"#logged-in-bar{display:none!important;}"+
+"button{border-radius:14px!important;}"+
+"input,select,textarea{border-radius:13px!important;}"+
+".ma-icon{display:inline-flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:50%;font-size:26px;margin-bottom:8px;flex-shrink:0;}";
+document.head.appendChild(css);
+
+var GROUPS=[
+["Home Repair","🏠","#E4F5E9"],["Vehicles","🚗","#E3EEFC"],["Appliances","🧺","#EFE7FB"],
+["Daily Needs","🛒","#FFF1DC"],["Personal Care","💇","#FDE8F1"],["Education","📚","#E8F0FE"],
+["Health","🏥","#FDECEC"],["Events","🎉","#FFF6DB"],["Food","🍽️","#FFF1DC"],
+["Travel","🧳","#E3EEFC"],["Farming","🌾","#E4F5E9"],["Other","✨","#F1F1F1"]
+];
+function norm(el){return (el.textContent||"").replace(/\s+/g," ").trim();}
+function smallest(match){
+  var all=[].slice.call(document.querySelectorAll("div,button,a,section"));
+  var hits=all.filter(match);
+  return hits.filter(function(el){
+    return !hits.some(function(o){return o!==el&&el.contains(o);});
+  });
+}
+function groupIcons(){
+  GROUPS.forEach(function(g){
+    var cards=smallest(function(el){
+      var t=norm(el);
+      return t.indexOf(g[0])===0&&/services/i.test(t)&&t.length<70;
+    });
+    cards.forEach(function(card){
+      if(card.querySelector(".ma-icon"))return;
+      var s=document.createElement("span");
+      s.className="ma-icon";s.textContent=g[1];s.style.background=g[2];
+      card.insertBefore(s,card.firstChild);
+      card.style.display="flex";card.style.flexDirection="column";
+      card.style.alignItems="flex-start";card.style.textAlign="left";
+      card.style.borderRadius="20px";card.style.padding="16px";
+      card.style.boxShadow="0 4px 18px rgba(12,67,46,.08)";
+    });
+  });
+}
+function wallet(){
+  var cards=smallest(function(el){
+    var t=norm(el);
+    return t.indexOf("Mera Wallet")>-1&&t.indexOf("Kul kamai")>-1&&t.length<350;
+  });
+  cards.forEach(function(card){
+    card.style.background="linear-gradient(135deg,#0B5C3F,#12805C)";
+    card.style.borderRadius="24px";card.style.padding="20px";card.style.color="#fff";
+    card.querySelectorAll("*").forEach(function(c){
+      if(c.tagName!=="BUTTON")c.style.color="#fff";
+    });
+  });
+}
+function hidePendingDuplicate(){
+  var leaves=[].slice.call(document.querySelectorAll("div,h1,h2,h3,h4,p,span"));
+  var meri=leaves.filter(function(el){
+    return el.children.length===0&&/Meri Public Listings/.test(el.textContent);
+  })[0];
+  if(!meri)return;
+  var box=meri;
+  while(box.parentElement&&norm(box).indexOf("Pending Listings Approve Karein")===-1){
+    box=box.parentElement;
+    if(box===document.body)return;
+  }
+  if(norm(box).indexOf("Pending Listings Approve Karein")===-1)return;
+  var kids=[].slice.call(box.children);
+  var meriKid=kids.filter(function(k){return k.contains(meri)||k===meri;})[0];
+  if(!meriKid)return;
+  kids.forEach(function(k){
+    if(k===meriKid)return;
+    if(k.compareDocumentPosition(meriKid)&Node.DOCUMENT_POSITION_FOLLOWING){
+      k.style.display="none";
+    }
+  });
+  box.style.background="#fff";box.style.border="1px solid #E3EFE6";
+}
+function run(){
+  try{groupIcons();}catch(e){}
+  try{wallet();}catch(e){}
+  try{hidePendingDuplicate();}catch(e){}
+}
+run();setInterval(run,1200);
+new MutationObserver(function(){setTimeout(run,150);}).observe(document.documentElement,{childList:true,subtree:true});
+})();
+</script>>
 </body>
 </html>
