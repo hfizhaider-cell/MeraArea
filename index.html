@@ -2411,6 +2411,108 @@ new MutationObserver(function(){setTimeout(cleanPage,30);}).observe(document.doc
 document.addEventListener("DOMContentLoaded",cleanPage);
 setTimeout(cleanPage,500);
 })();
-</script>
+</script><script>
+(function(){
+"use strict";
+var OWNER_EMAIL="hfizhaider@gmail.com";
+var PROJECT="meraarea-78b05";
+function isOwner(){return !!(window.fbUser&&window.fbUser.email&&window.fbUser.email.toLowerCase()===OWNER_EMAIL);}
+function pick(o,keys){for(var i=0;i<keys.length;i++){if(o[keys[i]]!==undefined&&o[keys[i]]!==null&&String(o[keys[i]]).trim()!=="")return String(o[keys[i]]);}return "";}
+function looksListing(o){
+  if(!o||typeof o!=="object"||Array.isArray(o))return false;
+  var name=pick(o,["name","title","shopName","businessName","ownerName"]);
+  var cat=pick(o,["category","service","type","work","profession"]);
+  return !!(name&&cat);
+}
+function findPending(){
+  var out=[];
+  for(var i=0;i<localStorage.length;i++){
+    var key=localStorage.key(i);
+    if(!key||key.indexOf("ma_")===0)continue;
+    var raw=localStorage.getItem(key);
+    if(!raw||raw.length<2)continue;
+    var data;
+    try{data=JSON.parse(raw);}catch(e){continue;}
+    var arrays=[];
+    if(Array.isArray(data))arrays.push({holder:null,arr:data});
+    else if(data&&typeof data==="object"){
+      Object.keys(data).forEach(function(k){if(Array.isArray(data[k]))arrays.push({holder:k,arr:data[k]});});
+    }
+    arrays.forEach(function(a){
+      a.arr.forEach(function(item,idx){
+        if(!looksListing(item))return;
+        var st=String(item.status||item.approvalStatus||"").toLowerCase();
+        var localOnly=item.localOnly===true||item.isLocal===true||st.indexOf("pending")>-1||st==="";
+        if(st==="approved"&&!item.localOnly)return;
+        if(localOnly)out.push({key:key,holder:a.holder,index:idx,item:item});
+      });
+    });
+  }
+  return out;
+}
+async function getToken(){
+  try{if(window.fbUser&&window.fbUser.getIdToken)return await window.fbUser.getIdToken();}catch(e){}
+  try{if(window.auth&&window.auth.currentUser)return await window.auth.currentUser.getIdToken();}catch(e){}
+  try{if(window.firebase&&firebase.auth&&firebase.auth().currentUser)return await firebase.auth().currentUser.getIdToken();}catch(e){}
+  return "";
+}
+function fsFields(item){
+  var vals={
+    name:pick(item,["name","title","shopName","businessName","ownerName"]),
+    category:pick(item,["category","service","type","work","profession"]),
+    district:pick(item,["district","area","city","location"]),
+    phone:pick(item,["phone","mobile","contact","whatsapp","number"]),
+    address:pick(item,["address","fullAddress"]),
+    description:pick(item,["description","desc","about","details"]),
+    pincode:pick(item,["pincode","pin","pinCode"]),
+    status:"approved",
+    ownerEmail:OWNER_EMAIL
+  };
+  var fields={};
+  Object.keys(vals).forEach(function(k){if(vals[k])fields[k]={stringValue:vals[k]};});
+  fields.createdAt={timestampValue:new Date().toISOString()};
+  return fields;
+}
+window.maApproveListing=async function(n){
+  if(!isOwner()){alert("Ye sirf owner ke liye hai.");return;}
+  var list=window.__maPending||[];
+  var rec=list[n];
+  if(!rec){alert("Listing nahi mili, page dobara kholo.");return;}
+  var item=rec.item;
+  var hash=(pick(item,["name","title"])+"|"+pick(item,["category","service","type"])+"|"+pick(item,["phone","mobile"])).toLowerCase();
+  var done=JSON.parse(localStorage.getItem("ma_uploaded_listings")||"[]");
+  if(done.indexOf(hash)>-1){alert("Ye listing pehle hi server par ja chuki hai.");return;}
+  try{
+    var token=await getToken();
+    var headers={"Content-Type":"application/json"};
+    if(token)headers["Authorization"]="Bearer "+token;
+    var url="https://firestore.googleapis.com/v1/projects/"+PROJECT+"/databases/(default)/documents/listings";
+    var res=await fetch(url,{method:"POST",headers:headers,body:JSON.stringify({fields:fsFields(item)})});
+    var txt=await res.text();
+    if(!res.ok)throw new Error("Server ne mana kiya ("+res.status+"). Firebase Rules check karne padenge.");
+    done.push(hash);
+    localStorage.setItem("ma_uploaded_listings",JSON.stringify(done));
+    try{
+      var created=JSON.parse(txt);
+      var docs=JSON.parse(localStorage.getItem("ma_uploaded_docs")||"[]");
+      docs.push({hash:hash,docId:(created.name||"").split("/").pop(),
+        name:pick(item,["name","title","shopName","businessName","ownerName"]),
+        category:pick(item,["category","service","type","work","profession"])});
+      localStorage.setItem("ma_uploaded_docs",JSON.stringify(docs));
+    }catch(e){}
+    try{
+      var data=JSON.parse(localStorage.getItem(rec.key));
+      var arr=rec.holder?data[rec.holder]:data;
+      if(arr&&arr[rec.index]){
+        arr[rec.index].status="approved";
+        arr[rec.index].localOnly=false;
+        arr[rec.index].isLocal=false;
+        localStorage.setItem(rec.key,JSON.stringify(data));
+      }
+    }catch(e){}
+    alert("Ho gaya! Listing approve hokar server par chali gayi. Ab ye sabko dikhegi.");
+    location.reload();
+  }catch(e){
+    alert("Approve nahi
 </body>
 </html>
