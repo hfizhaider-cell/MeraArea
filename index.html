@@ -3399,6 +3399,171 @@ function addButton(){
 new MutationObserver(function(){setTimeout(addButton,120);}).observe(document.documentElement,{childList:true,subtree:true});
 setInterval(addButton,1500);
 })();
+</script><script>
+(function(){
+"use strict";
+if(window.__maSplash)return;
+window.__maSplash=true;
+var splash=document.createElement("div");
+splash.id="maSplash";
+splash.style.cssText="position:fixed;inset:0;z-index:999999;background:#FFFFFF;"+
+"background-image:radial-gradient(circle at 15% 20%,rgba(18,128,92,.07) 0 90px,transparent 91px),"+
+"radial-gradient(circle at 85% 15%,rgba(18,128,92,.06) 0 70px,transparent 71px),"+
+"radial-gradient(circle at 80% 85%,rgba(18,128,92,.07) 0 110px,transparent 111px),"+
+"radial-gradient(circle at 10% 90%,rgba(18,128,92,.05) 0 80px,transparent 81px);"+
+"display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;overflow:hidden;";
+var wm="";
+for(var i=0;i<24;i++){
+  wm+='<span style="position:absolute;font-weight:900;color:rgba(18,128,92,.045);font-size:34px;transform:rotate(-24deg);white-space:nowrap;left:'+((i%4)*28-6)+'%;top:'+(Math.floor(i/4)*18+2)+'%;">MeraArea</span>';
+}
+splash.innerHTML=wm+
+'<div id="maSplashLogo" style="position:relative;width:150px;height:150px;border-radius:50%;background:#EAF6EE;display:flex;align-items:center;justify-content:center;box-shadow:0 12px 35px rgba(12,67,46,.14);font-size:74px;">📍</div>'+
+'<div style="position:relative;margin-top:22px;font-size:40px;font-weight:900;color:#0C432E;">Mera<span style="color:#1FA463;">Area</span></div>'+
+'<div style="position:relative;margin-top:6px;color:#5B6B60;font-size:15px;">Aapke aas paas, aapki har zaroorat</div>'+
+'<div style="position:relative;margin-top:42px;width:min(320px,82vw);height:20px;background:#E7F2EA;border:1.5px solid #CBE5D4;border-radius:99px;overflow:hidden;">'+
+'<div id="maSplashBar" style="height:100%;width:0%;background:linear-gradient(90deg,#0B5C3F,#1FA463);border-radius:99px;"></div></div>'+
+'<div id="maSplashCount" style="position:relative;margin-top:12px;font-size:22px;font-weight:900;color:#0B5C3F;">0</div>'+
+'<div style="position:relative;margin-top:4px;color:#7A8A7E;font-size:13px;">Thoda ruko, app khul raha hai...</div>';
+document.documentElement.appendChild(splash);
+function setLogo(){
+  var imgs=[].slice.call(document.querySelectorAll("img"));
+  var logo=imgs.filter(function(im){return im.src&&im.src.indexOf("data:[STRIPPED]
+  if(logo&&logo.src){
+    var box=document.getElementById("maSplashLogo");
+    if(box)box.innerHTML='<img src="'+logo.src+'" style="width:118px;height:118px;object-fit:contain;border-radius:50%;">';
+  }
+}
+setLogo();setTimeout(setLogo,600);setTimeout(setLogo,1500);
+var start=Date.now();var total=6000;
+function tick(){
+  var p=Math.min(100,Math.floor((Date.now()-start)/total*100));
+  var bar=document.getElementById("maSplashBar");
+  var count=document.getElementById("maSplashCount");
+  if(bar)bar.style.width=p+"%";
+  if(count)count.textContent=p;
+  if(p<100){requestAnimationFrame(tick);}
+  else{setTimeout(function(){
+    splash.style.transition="opacity .45s";splash.style.opacity="0";
+    setTimeout(function(){splash.remove();},500);
+  },250);}
+}
+requestAnimationFrame(tick);
+})();
+
+(function(){
+"use strict";
+var css=document.createElement("style");
+css.textContent=
+"body{background:#F6FBF7!important;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif!important;}"+
+"button{border-radius:14px!important;font-weight:800!important;}"+
+"input,select,textarea{border-radius:13px!important;border:1.5px solid #D7E6DB!important;background:#fff!important;padding:13px 14px!important;font-size:15px!important;outline:none!important;}"+
+"input:focus,select:focus,textarea:focus{border-color:#12805C!important;box-shadow:0 0 0 3px rgba(18,128,92,.15)!important;}"+
+"img{max-width:100%;}"+
+".ma-card{box-shadow:0 4px 18px rgba(12,67,46,.08)!important;border:1px solid #E3EFE6!important;border-radius:20px!important;background:#fff!important;}"+
+".ma-group-icon{display:inline-flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:50%;font-size:26px;margin-bottom:8px;}"+
+".ma-login-light{background:linear-gradient(180deg,#FFFFFF 0%,#EFF8F1 100%)!important;color:#123528!important;}"+
+".ma-login-light h1,.ma-login-light h2{color:#0C432E!important;}";
+document.head.appendChild(css);
+var ICONS=[
+["Home Repair","🏠","#E4F5E9"],["Vehicles","🚗","#E3EEFC"],["Appliances","🧺","#EFE7FB"],
+["Daily Needs","🛒","#FFF1DC"],["Personal Care","💇","#FDE8F1"],["Education","📚","#E8F0FE"],
+["Health","🏥","#FDECEC"],["Events","🎉","#FFF6DB"]
+];
+function visible(el){return el&&el.offsetParent!==null;}
+function polishLogin(){
+  var btns=[].slice.call(document.querySelectorAll("button"));
+  var login=btns.filter(function(b){return /Log In with Email/i.test(b.textContent)&&visible(b);})[0];
+  if(!login)return;
+  var el=login;
+  for(var i=0;i<6&&el.parentElement;i++){
+    el=el.parentElement;
+    if(el===document.body)break;
+    el.classList.add("ma-login-light");el.style.borderRadius="24px";
+  }
+  document.body.classList.add("ma-login-light");
+  var card=login;
+  for(var j=0;j<4&&card.parentElement;j++){card=card.parentElement;}
+  card.style.background="#fff";card.style.borderRadius="24px";
+  card.style.boxShadow="0 10px 35px rgba(12,67,46,.12)";card.style.padding="22px";
+  login.style.background="linear-gradient(90deg,#0B5C3F,#12805C)";
+  login.style.color="#fff";login.style.padding="16px";login.style.fontSize="17px";
+  document.querySelectorAll("img").forEach(function(im){
+    if(visible(im)&&im.getBoundingClientRect().top<320&&!im.closest("#maSplash")){
+      im.style.width="110px";im.style.height="110px";im.style.objectFit="contain";
+      im.style.borderRadius="50%";im.style.background="#EAF6EE";im.style.padding="10px";
+    }
+  });
+}
+function polishGroups(){
+  var all=[].slice.call(document.querySelectorAll("div,button,a"));
+  ICONS.forEach(function(item){
+    all.forEach(function(el){
+      if(el.children.length>3)return;
+      var t=(el.textContent||"").trim();
+      if(t.indexOf(item[0])===0&&t.length<70&&!el.querySelector(".ma-group-icon")){
+        var s=document.createElement("span");
+        s.className="ma-group-icon";s.textContent=item[1];s.style.background=item[2];
+        el.insertBefore(s,el.firstChild);
+        el.classList.add("ma-card");el.style.padding="16px";
+      }
+    });
+  });
+}
+function polishCards(){
+  document.querySelectorAll("button").forEach(function(b){
+    var t=b.textContent.trim();
+    if(t==="Call"||t.indexOf("Call")===0&&t.length<8){b.style.background="#0B5C3F";b.style.color="#fff";}
+    if(t==="Chat"){b.style.background="#E4F5E9";b.style.color="#0B5C3F";}
+    if(t==="Details"){b.style.background="#fff";b.style.color="#0B5C3F";b.style.border="1.5px solid #12805C";}
+  });
+}
+function hideDuplicates(){
+  var text=document.body.innerText||"";
+  if(text.indexOf("My Submitted Listings")>-1){
+    var heads=[].slice.call(document.querySelectorAll("div,h1,h2,h3,p,span"));
+    heads.forEach(function(el){
+      if(el.children.length===0&&/Pending Listings Approve Karein/.test(el.textContent)){
+        var box=el;
+        for(var i=0;i<4&&box.parentElement;i++){
+          box=box.parentElement;
+          if((box.textContent||"").indexOf("Meri Public Listings")>-1)break;
+        }
+        if(box&&box!==document.body)box.style.display="none";
+      }
+    });
+    var logouts=[].slice.call(document.querySelectorAll("button")).filter(function(b){
+      return b.textContent.trim()==="Logout"&&visible(b);
+    });
+    if(logouts.length>1){
+      var bar=logouts[0];
+      for(var k=0;k<3&&bar.parentElement;k++)bar=bar.parentElement;
+      if(bar&&bar!==document.body&&(bar.textContent||"").indexOf("@")>-1)bar.style.display="none";
+    }
+  }
+}
+function polishWallet(){
+  var els=[].slice.call(document.querySelectorAll("div"));
+  els.forEach(function(el){
+    var t=(el.textContent||"").trim();
+    if(t.indexOf("Mera Wallet")===0&&t.length<220&&el.children.length<8){
+      el.style.background="linear-gradient(135deg,#0B5C3F,#12805C)";
+      el.style.color="#fff";el.style.borderRadius="24px";el.style.padding="20px";
+      el.querySelectorAll("*").forEach(function(c){
+        if(c.tagName!=="BUTTON")c.style.color="#fff";
+      });
+    }
+  });
+}
+function run(){
+  try{polishLogin();}catch(e){}
+  try{polishGroups();}catch(e){}
+  try{polishCards();}catch(e){}
+  try{hideDuplicates();}catch(e){}
+  try{polishWallet();}catch(e){}
+}
+run();setInterval(run,1200);
+new MutationObserver(function(){setTimeout(run,150);}).observe(document.documentElement,{childList:true,subtree:true});
+})();
 </script>
 </body>
 </html>
