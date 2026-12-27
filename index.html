@@ -191,6 +191,18 @@ document.addEventListener('DOMContentLoaded',function(){
 
 
 <script>
+var AUTH_MSG={"en": ["Wrong email or password. New here? Tap Create New Account.", "This email already has an account. Please log in.", "Login failed. Please try again."], "hinglish": ["Email ya password galat hai. Naye hain to naya account banayein.", "Is email ka account pehle se hai. Login karein.", "Login nahi hua. Dobara koshish karein."], "hi": ["ईमेल या पासवर्ड गलत है। नए हैं तो नया अकाउंट बनाएं।", "इस ईमेल का अकाउंट पहले से है। लॉगिन करें।", "लॉगिन नहीं हुआ। दोबारा कोशिश करें।"], "te": ["ఈమెయిల్ లేదా పాస్‌వర్డ్ తప్పు. కొత్తవారైతే కొత్త ఖాతా తెరవండి.", "ఈ ఈమెయిల్‌తో ఖాతా ఇప్పటికే ఉంది. లాగిన్ చేయండి.", "లాగిన్ కాలేదు. మళ్ళీ ప్రయత్నించండి."], "ur": ["ای میل یا پاس ورڈ غلط ہے۔ نئے ہیں تو نیا اکاؤنٹ بنائیں۔", "اس ای میل کا اکاؤنٹ پہلے سے ہے۔ لاگ ان کریں۔", "لاگ ان نہیں ہوا۔ دوبارہ کوشش کریں۔"], "mr": ["ईमेल किंवा पासवर्ड चुकीचा आहे. नवीन असल्यास नवीन खाते तयार करा.", "या ईमेलचे खाते आधीच आहे. लॉगिन करा.", "लॉगिन झाले नाही. पुन्हा प्रयत्न करा."], "bn": ["ইমেল বা পাসওয়ার্ড ভুল। নতুন হলে নতুন অ্যাকাউন্ট খুলুন।", "এই ইমেলে আগে থেকেই অ্যাকাউন্ট আছে। লগইন করুন।", "লগইন হয়নি। আবার চেষ্টা করুন।"], "ta": ["மின்னஞ்சல் அல்லது கடவுச்சொல் தவறு. புதியவர் என்றால் புதிய கணக்கு உருவாக்கவும்.", "இந்த மின்னஞ்சலில் ஏற்கனவே கணக்கு உள்ளது. உள்நுழையவும்.", "உள்நுழைய முடியவில்லை. மீண்டும் முயலவும்."], "kn": ["ಇಮೇಲ್ ಅಥವಾ ಪಾಸ್‌ವರ್ಡ್ ತಪ್ಪಾಗಿದೆ. ಹೊಸಬರಾಗಿದ್ದರೆ ಹೊಸ ಖಾತೆ ತೆರೆಯಿರಿ.", "ಈ ಇಮೇಲ್‌ಗೆ ಈಗಾಗಲೇ ಖಾತೆ ಇದೆ. ಲಾಗಿನ್ ಮಾಡಿ.", "ಲಾಗಿನ್ ಆಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."], "ml": ["ഇമെയിൽ അല്ലെങ്കിൽ പാസ്‌വേഡ് തെറ്റാണ്. പുതിയ ആളാണെങ്കിൽ പുതിയ അക്കൗണ്ട് ഉണ്ടാക്കുക.", "ഈ ഇമെയിലിൽ അക്കൗണ്ട് ഉണ്ട്. ലോഗിൻ ചെയ്യുക.", "ലോഗിൻ ആയില്ല. വീണ്ടും ശ്രമിക്കുക."], "gu": ["ઇમેઇલ અથવા પાસવર્ડ ખોટો છે. નવા હો તો નવું એકાઉન્ટ બનાવો.", "આ ઇમેઇલનું એકાઉન્ટ પહેલેથી છે. લોગિન કરો.", "લોગિન થયું નથી. ફરી પ્રયાસ કરો."], "pa": ["ਈਮੇਲ ਜਾਂ ਪਾਸਵਰਡ ਗਲਤ ਹੈ। ਨਵੇਂ ਹੋ ਤਾਂ ਨਵਾਂ ਖਾਤਾ ਬਣਾਓ।", "ਇਸ ਈਮੇਲ ਦਾ ਖਾਤਾ ਪਹਿਲਾਂ ਹੀ ਹੈ। ਲਾਗਇਨ ਕਰੋ।", "ਲਾਗਇਨ ਨਹੀਂ ਹੋਇਆ। ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।"], "or": ["ଇମେଲ୍ କିମ୍ବା ପାସୱାର୍ଡ ଭୁଲ୍। ନୂଆ ହୋଇଥିଲେ ନୂଆ ଆକାଉଣ୍ଟ କରନ୍ତୁ।", "ଏହି ଇମେଲ୍‌ରେ ଆକାଉଣ୍ଟ ଅଛି। ଲଗଇନ୍ କରନ୍ତୁ।", "ଲଗଇନ୍ ହେଲା ନାହିଁ। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।"], "as": ["ইমেইল বা পাছৱৰ্ড ভুল। নতুন হ'লে নতুন একাউণ্ট খোলক।", "এই ইমেইলৰ একাউণ্ট আগৰে পৰা আছে। লগইন কৰক।", "লগইন নহ'ল। আকৌ চেষ্টা কৰক।"]};
+function authMsg(e){
+  var m=AUTH_MSG[(typeof state!=='undefined'&&state.lang)||'en']||AUTH_MSG.en, c=(e&&e.code)||'';
+  if(/invalid-credential|wrong-password|user-not-found|invalid-email/.test(c)) return m[0];
+  if(c==='auth/email-already-in-use') return m[1];
+  return m[2]+' ('+c+')';
+}
+async function loginWithGoogle(){
+  if(!window.fbGoogleLogin) return;
+  try{ await window.fbGoogleLogin(); }
+  catch(e){ if(!/popup-closed|cancelled-popup/.test(e.code||'')) alert(authMsg(e)); }
+}
 function setLoginStatus(msg){ var el=document.getElementById('login-status'); if(el) el.textContent=msg; }
 async function loginWithEmail() {
   const email = document.getElementById('login-email').value.trim();
@@ -202,7 +214,7 @@ async function loginWithEmail() {
     await window.fbLoginWithEmail(email, password);
     setLoginStatus('Login ho gaya: ' + email);
     alert('Logged in successfully!');
-  } catch (error) { setLoginStatus(''); alert(error.message); }
+  } catch (error) { setLoginStatus(''); alert(authMsg(error)); }
 }
 async function signupWithEmail() {
   const email = document.getElementById('login-email').value.trim();
@@ -214,19 +226,20 @@ async function signupWithEmail() {
     await window.fbSignupWithEmail(email, password);
     setLoginStatus('Account ban gaya aur login ho gaya: ' + email);
     alert('Account ban gaya!');
-  } catch (error) { setLoginStatus(''); alert(error.message); }
+  } catch (error) { setLoginStatus(''); alert(authMsg(error)); }
 }
 async function resetPassword() {
   const email = document.getElementById('login-email').value.trim();
   if(!email) return alert('Pehle upar apna Email likhein, phir ye button dabayein.');
   if(!window.fbResetPassword) return alert('Firebase abhi load ho raha hai, 2 second ruk kar phir dabayein.');
   try { await window.fbResetPassword(email); alert('Password badalne ka link aapke email par bhej diya hai. Inbox aur Spam dono check karein.'); }
-  catch(e){ alert(e.message); }
+  catch(e){ alert(authMsg(e)); }
 }
 async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert('Logout ho gaya.'); } }
 </script>
     </header>
 <div id="email-login-area" class="px-4 pt-3">
+  <button type="button" onclick="loginWithGoogle()" style="width:100%;padding:13px;margin-bottom:12px;background:#fff;color:#1F1F1F;border:1px solid #747775;border-radius:13px;font-weight:700;"><b style="color:#4285F4">G</b>&nbsp; Login with Google</button>
   <input type="email" id="login-email" placeholder="Email Address" autocomplete="email" style="width:100%;padding:10px;margin-bottom:6px;border:1px solid #ccc;border-radius:10px;"/>
   <input type="password" id="login-password" placeholder="Password (kam se kam 6 akshar)" autocomplete="current-password" style="width:100%;padding:10px;margin-bottom:8px;border:1px solid #ccc;border-radius:10px;"/>
   <button type="button" onclick="loginWithEmail()" style="width:100%;padding:11px;background-color:#126344;color:white;border:none;border-radius:10px;font-weight:700;cursor:pointer;">Log In with Email</button>
@@ -333,6 +346,8 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
       RecaptchaVerifier,
       signInWithPhoneNumber,
       signInWithEmailAndPassword,
+      GoogleAuthProvider,
+      signInWithPopup,
       createUserWithEmailAndPassword,
       sendPasswordResetEmail,
       onAuthStateChanged,
@@ -407,6 +422,10 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
     window.fbLogout = async function() {
       await signOut(fbAuth);
     };
+
+    const googleProvider = new GoogleAuthProvider();
+    googleProvider.setCustomParameters({ prompt: 'select_account' });
+    window.fbGoogleLogin = () => signInWithPopup(fbAuth, googleProvider);
 
     window.fbLoginWithEmail = async function(email, password) {
       return await signInWithEmailAndPassword(fbAuth, email.trim(), password);
