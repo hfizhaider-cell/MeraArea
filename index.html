@@ -2420,15 +2420,16 @@ function isOwner(){return !!(window.fbUser&&window.fbUser.email&&window.fbUser.e
 function pick(o,keys){for(var i=0;i<keys.length;i++){if(o[keys[i]]!==undefined&&o[keys[i]]!==null&&String(o[keys[i]]).trim()!=="")return String(o[keys[i]]);}return "";}
 function looksListing(o){
   if(!o||typeof o!=="object"||Array.isArray(o))return false;
-  var name=pick(o,["name","title","shopName","businessName","ownerName"]);
-  var cat=pick(o,["category","service","type","work","profession"]);
-  return !!(name&&cat);
+  var name=pick(o,["name","title","shopName","businessName","ownerName","owner","personName","fullName","shop","business","listingName"]);
+  var cat=pick(o,["category","service","type","work","profession","categoryName","serviceName","workType","job","occupation","listingType","cat","serviceCategory"]);
+  var extra=pick(o,["district","area","city","location","districtName","place","phone","mobile","contact","whatsapp","number","phoneNumber","mobileNumber","pincode","pin","pinCode"]);
+  return !!(name&&(cat||extra));
 }
 function findPending(){
   var out=[];
   for(var i=0;i<localStorage.length;i++){
     var key=localStorage.key(i);
-    if(!key||key.indexOf("ma_")===0)continue;
+    if(!key||key==="ma_uploaded_listings"||key==="ma_uploaded_docs")continue;
     var raw=localStorage.getItem(key);
     if(!raw||raw.length<2)continue;
     var data;
@@ -2448,6 +2449,26 @@ function findPending(){
       });
     });
   }
+  try{
+    var seen={};
+    out.forEach(function(r){seen[(pick(r.item,["name","title","shopName","businessName","ownerName","owner","personName","fullName","shop","business","listingName"])+"|"+pick(r.item,["category","service","type","work","profession","categoryName","serviceName","workType","job","occupation","listingType","cat","serviceCategory"])).toLowerCase()]=1;});
+    (function walk(obj,depth){
+      if(!obj||depth>4)return;
+      if(Array.isArray(obj)){
+        obj.forEach(function(item){
+          if(looksListing(item)){
+            var st=String(item.status||item.approvalStatus||"").toLowerCase();
+            if(!(st==="approved"&&!item.localOnly)){
+              var k=(pick(item,["name","title","shopName","businessName","ownerName","owner","personName","fullName","shop","business","listingName"])+"|"+pick(item,["category","service","type","work","profession","categoryName","serviceName","workType","job","occupation","listingType","cat","serviceCategory"])).toLowerCase();
+              if(!seen[k]){seen[k]=1;out.push({key:null,holder:null,index:0,item:item});}
+            }
+          }else walk(item,depth+1);
+        });
+      }else if(typeof obj==="object"){
+        Object.keys(obj).forEach(function(k){walk(obj[k],depth+1);});
+      }
+    })(window.state,0);
+  }catch(e){}
   return out;
 }
 async function getToken(){
@@ -2458,10 +2479,10 @@ async function getToken(){
 }
 function fsFields(item){
   var vals={
-    name:pick(item,["name","title","shopName","businessName","ownerName"]),
-    category:pick(item,["category","service","type","work","profession"]),
-    district:pick(item,["district","area","city","location"]),
-    phone:pick(item,["phone","mobile","contact","whatsapp","number"]),
+    name:pick(item,["name","title","shopName","businessName","ownerName","owner","personName","fullName","shop","business","listingName"]),
+    category:pick(item,["category","service","type","work","profession","categoryName","serviceName","workType","job","occupation","listingType","cat","serviceCategory"]),
+    district:pick(item,["district","area","city","location","districtName","place"]),
+    phone:pick(item,["phone","mobile","contact","whatsapp","number","phoneNumber","mobileNumber"]),
     address:pick(item,["address","fullAddress"]),
     description:pick(item,["description","desc","about","details"]),
     pincode:pick(item,["pincode","pin","pinCode"]),
@@ -2496,11 +2517,12 @@ window.maApproveListing=async function(n){
       var created=JSON.parse(txt);
       var docs=JSON.parse(localStorage.getItem("ma_uploaded_docs")||"[]");
       docs.push({hash:hash,docId:(created.name||"").split("/").pop(),
-        name:pick(item,["name","title","shopName","businessName","ownerName"]),
-        category:pick(item,["category","service","type","work","profession"])});
+        name:pick(item,["name","title","shopName","businessName","ownerName","owner","personName","fullName","shop","business","listingName"]),
+        category:pick(item,["category","service","type","work","profession","categoryName","serviceName","workType","job","occupation","listingType","cat","serviceCategory"])});
       localStorage.setItem("ma_uploaded_docs",JSON.stringify(docs));
     }catch(e){}
-    try{
+       try{
+      if(!rec.key)throw new Error("skip");
       var data=JSON.parse(localStorage.getItem(rec.key));
       var arr=rec.holder?data[rec.holder]:data;
       if(arr&&arr[rec.index]){
@@ -2513,6 +2535,70 @@ window.maApproveListing=async function(n){
     alert("Ho gaya! Listing approve hokar server par chali gayi. Ab ye sabko dikhegi.");
     location.reload();
   }catch(e){
-    alert("Approve nahi
+    alert("Approve nahi hua: "+e.message);
+  }
+};
+window.maRemoveListing=async function(n){
+  if(!isOwner()){alert("Ye sirf owner ke liye hai.");return;}
+  var docs=JSON.parse(localStorage.getItem("ma_uploaded_docs")||"[]");
+  var rec=docs[n];
+  if(!rec){alert("Listing nahi mili.");return;}
+  if(!confirm(rec.name+" wali listing app se hata dein? Ye sabko dikhna band ho jayegi."))return;
+  try{
+    var token=await getToken();
+    var headers={};
+    if(token)headers["Authorization"]="Bearer "+token;
+    var url="https://firestore.googleapis.com/v1/projects/"+PROJECT+"/databases/(default)/documents/listings/"+rec.docId;
+    var res=await fetch(url,{method:"DELETE",headers:headers});
+    if(!res.ok)throw new Error("Server ne mana kiya ("+res.status+"). Firebase Rules check karne padenge.");
+    docs.splice(n,1);
+    localStorage.setItem("ma_uploaded_docs",JSON.stringify(docs));
+    var done=JSON.parse(localStorage.getItem("ma_uploaded_listings")||"[]").filter(function(h){return h!==rec.hash;});
+    localStorage.setItem("ma_uploaded_listings",JSON.stringify(done));
+    alert("Listing hata di gayi. Ab ye kisi ko nahi dikhegi.");
+    location.reload();
+  }catch(e){alert("Hataya nahi gaya: "+e.message);}
+};
+function addPanel(){
+  try{
+    if(!isOwner())return;
+    if(typeof state==="undefined"||state.tab!=="profile")return;
+    if(document.getElementById("maApprovePanel"))return;
+    var pending=findPending();
+    window.__maPending=pending;
+    var docs=JSON.parse(localStorage.getItem("ma_uploaded_docs")||"[]");
+    var main=document.getElementById("mainContent");
+    if(!main)return;
+    var box=document.createElement("div");
+    box.id="maApprovePanel";
+    box.style.cssText="background:#FFF7E6;border:2px solid #E5B85C;border-radius:16px;padding:14px;margin:12px 0;";
+    var html='<div style="font-weight:800;color:#7A4D00;margin-bottom:8px;">⏳ Pending Listings Approve Karein ('+pending.length+')</div>';
+    if(!pending.length&&!docs.length)html+='<div style="font-size:13px;">Code ko pending listing nahi mili. Screenshot bhej do.</div>';
+    pending.forEach(function(rec,i){
+      var name=pick(rec.item,["name","title","shopName","businessName","ownerName","owner","personName","fullName","shop","business","listingName"]);
+      var cat=pick(rec.item,["category","service","type","work","profession","categoryName","serviceName","workType","job","occupation","listingType","cat","serviceCategory"]);
+      var dist=pick(rec.item,["district","area","city","location","districtName","place"]);
+      html+='<div style="background:#fff;border-radius:12px;padding:10px;margin:8px 0;">'+
+        '<b>'+name+'</b><br><span style="font-size:13px;">'+cat+(dist?" • "+dist:"")+'</span>'+
+        '<button type="button" onclick="maApproveListing('+i+')" style="width:100%;padding:11px;margin-top:8px;background:#126344;color:#fff;border:none;border-radius:11px;font-weight:800;">✅ Approve karke Public Karein</button></div>';
+    });
+    if(docs.length){
+      html+='<div style="font-weight:800;color:#126344;margin:12px 0 8px;">✅ Meri Public Listings ('+docs.length+')</div>';
+      docs.forEach(function(rec,i){
+        html+='<div style="background:#fff;border-radius:12px;padding:10px;margin:8px 0;">'+
+          '<b>'+rec.name+'</b><br><span style="font-size:13px;">'+rec.category+'</span>'+
+          '<button type="button" onclick="maRemoveListing('+i+')" style="width:100%;padding:11px;margin-top:8px;background:#fff;color:#B42318;border:1px solid #B42318;border-radius:11px;font-weight:800;">🗑 App se Hatao</button></div>';
+      });
+    }
+    box.innerHTML=html;
+    main.appendChild(box);
+  }catch(e){}
+}
+new MutationObserver(function(){setTimeout(addPanel,50);}).observe(document.documentElement,{childList:true,subtree:true});
+document.addEventListener("DOMContentLoaded",addPanel);
+setTimeout(addPanel,700);
+setInterval(addPanel,1500);
+})();
+</script>
 </body>
 </html>
