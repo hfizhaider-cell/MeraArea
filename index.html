@@ -2186,6 +2186,231 @@ function translateExtra(){
 var __extraBusy=false;
 new MutationObserver(function(){ if(__extraBusy) return; __extraBusy=true; setTimeout(function(){translateExtra();__extraBusy=false;},30); }).observe(document.documentElement,{childList:true,subtree:true});
 document.addEventListener('DOMContentLoaded',function(){setTimeout(translateExtra,100);});
+</script><script>
+(function(){
+"use strict";
+var OWNER_PIN="786786";
+var OWNER_EMAIL="hfizhaider@gmail.com";
+var COMMISSION_RATE=0.10;
+var DUE_LIMIT=200;
+var PROJECT="meraarea-78b05";
+var vibTimer=null;
+
+function due(){return Number(localStorage.getItem("ma_due")||0);}
+function setDue(v){localStorage.setItem("ma_due",String(Math.max(0,Math.round(v))));}
+function earned(){return Number(localStorage.getItem("ma_earned")||0);}
+function toast2(m){if(typeof showToast==="function")showToast(m);else alert(m);}
+function isOwner(){
+  return !!(window.fbUser&&window.fbUser.email&&window.fbUser.email.toLowerCase()===OWNER_EMAIL.toLowerCase());
+}
+
+/* Tez ring */
+window.playRingBeep=function(){
+  try{
+    if(!window.__maAudio)window.__maAudio=new (window.AudioContext||window.webkitAudioContext)();
+    var ctx=window.__maAudio;
+    if(ctx.state==="suspended")ctx.resume();
+    [0,0.22,0.44].forEach(function(off){
+      var o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+off;
+      o.type="square";
+      o.frequency.setValueAtTime(950,t);
+      o.frequency.exponentialRampToValueAtTime(1350,t+0.15);
+      g.gain.setValueAtTime(0.001,t);
+      g.gain.exponentialRampToValueAtTime(1.0,t+0.03);
+      g.gain.exponentialRampToValueAtTime(0.001,t+0.19);
+      o.connect(g);g.connect(ctx.destination);
+      o.start(t);o.stop(t+0.2);
+    });
+  }catch(e){}
+};
+
+/* Vibration */
+function startVib(){
+  stopVib();
+  if(navigator.vibrate){
+    navigator.vibrate([800,200,800,200,800]);
+    vibTimer=setInterval(function(){navigator.vibrate([800,200,800,200,800]);},2800);
+  }
+}
+function stopVib(){
+  if(vibTimer){clearInterval(vibTimer);vibTimer=null;}
+  if(navigator.vibrate)navigator.vibrate(0);
+}
+var oldStart=window.startAlertSound;
+var oldStop=window.stopAlertSound;
+window.startAlertSound=function(){ if(oldStart)oldStart(); startVib(); };
+window.stopAlertSound=function(){ if(oldStop)oldStop(); stopVib(); };
+
+/* Duty ON par notification permission */
+var oldToggle=window.toggleDuty;
+window.toggleDuty=function(){
+  if(oldToggle)oldToggle();
+  try{
+    if(typeof state!=="undefined"&&state.isOnDuty&&"Notification" in window&&Notification.permission==="default"){
+      Notification.requestPermission();
+    }
+  }catch(e){}
+};
+
+/* Due zyada ho to naya order band */
+var oldAccept=window.acceptIncomingJob;
+window.acceptIncomingJob=function(){
+  if(due()>=DUE_LIMIT){
+    stopVib();
+    alert("Pehle purana commission Rs "+due()+" jama karein. Uske baad naya order milega.");
+    return;
+  }
+  if(oldAccept)return oldAccept();
+};
+
+/* Kaam pura, kamai aur 10% commission */
+var oldComplete=window.completeActiveJob;
+window.completeActiveJob=async function(){
+  var amt=prompt("Customer se kul kitne rupaye mile? Sirf number likhein, jaise 500");
+  if(amt===null)return;
+  amt=Number(String(amt).replace(/[^0-9.]/g,""));
+  if(!amt||amt<=0){alert("Sahi rakam likhein.");return;}
+  var commission=Math.round(amt*COMMISSION_RATE);
+  localStorage.setItem("ma_earned",String(earned()+amt));
+  setDue(due()+commission);
+  if(oldComplete)await oldComplete();
+  alert("Kaam pura ho gaya.\nKamai: Rs "+amt+"\nMeraArea commission (10%): Rs "+commission+"\nAb kul dena hai: Rs "+due());
+  cleanPage();
+};
+
+/* Owner Dashboard ka data */
+function fieldVal(f){
+  if(!f)return "";
+  if(f.stringValue!==undefined)return f.stringValue;
+  if(f.integerValue!==undefined)return Number(f.integerValue);
+  if(f.doubleValue!==undefined)return Number(f.doubleValue);
+  if(f.booleanValue!==undefined)return f.booleanValue;
+  if(f.timestampValue!==undefined)return f.timestampValue;
+  if(f.arrayValue)return (f.arrayValue.values||[]).map(fieldVal);
+  if(f.mapValue){var o={};var m=f.mapValue.fields||{};Object.keys(m).forEach(function(k){o[k]=fieldVal(m[k]);});return o;}
+  return "";
+}
+async function fetchCollection(name){
+  var url="https://firestore.googleapis.com/v1/projects/"+PROJECT+"/databases/(default)/documents/"+name+"?pageSize=300";
+  var res=await fetch(url);
+  if(!res.ok)throw new Error(name+" data nahi mila ("+res.status+")");
+  var data=await res.json();
+  return (data.documents||[]).map(function(d){
+    var o={_id:d.name.split("/").pop(),_created:d.createTime||""};
+    var fields=d.fields||{};
+    Object.keys(fields).forEach(function(k){o[k]=fieldVal(fields[k]);});
+    return o;
+  });
+}
+function isToday(x){
+  if(!x)return false;
+  var d=new Date(x),n=new Date();
+  return d.getFullYear()===n.getFullYear()&&d.getMonth()===n.getMonth()&&d.getDate()===n.getDate();
+}
+
+/* Dashboard sirf owner ke liye */
+window.maOwnerDashboard=async function(){
+  if(!isOwner()){alert("Ye sirf owner ke liye hai.");return;}
+  var pin=prompt("Owner PIN likhein");
+  if(pin!==OWNER_PIN){alert("PIN galat hai.");return;}
+  try{
+    toast2("Owner data load ho raha hai...");
+    var results=await Promise.all([
+      fetchCollection("worker_profiles").catch(function(){return[];}),
+      fetchCollection("urgent_requests").catch(function(){return[];}),
+      fetchCollection("listings").catch(function(){return[];})
+    ]);
+    var workers=results[0],orders=results[1],listings=results[2];
+    var pending=orders.filter(function(o){return o.status==="pending";});
+    var accepted=orders.filter(function(o){return o.status==="accepted";});
+    var completed=orders.filter(function(o){return o.status==="completed";});
+    var today=orders.filter(function(o){return isToday(o._created);});
+    var cats={};
+    workers.forEach(function(w){
+      (Array.isArray(w.services)?w.services:[]).forEach(function(s){cats[s]=(cats[s]||0)+1;});
+    });
+    var catText=Object.keys(cats).sort().map(function(k){return k+": "+cats[k];}).join("\n")||"Abhi koi service nahi";
+    var acceptedText=accepted.slice(0,20).map(function(o){
+      return "- "+(o.category||"Kaam")+" | Worker: "+(o.workerName||"-")+" | "+(o.workerPhone||"-")+" | Customer: "+(o.customerName||"-");
+    }).join("\n")||"Koi adhura kaam nahi";
+    alert(
+      "OWNER DASHBOARD\n\n"+
+      "Service dene wale: "+workers.length+"\n"+
+      "Listings / dukaan-service: "+listings.length+"\n"+
+      "Kul order: "+orders.length+"\n"+
+      "Aaj ke order: "+today.length+"\n"+
+      "Pending order: "+pending.length+"\n"+
+      "Accept kiye, pura nahi: "+accepted.length+"\n"+
+      "Pura hue kaam: "+completed.length+"\n\n"+
+      "SERVICE KE HISAB SE:\n"+catText+"\n\n"+
+      "ADHURE KAAM:\n"+acceptedText
+    );
+  }catch(e){
+    alert("Dashboard data nahi khula: "+e.message+"\nFirebase Rules me read permission check karni padegi.");
+  }
+};
+
+/* Commission payment */
+window.maPayCommission=function(){
+  var upi=localStorage.getItem("ma_owner_upi")||"";
+  if(!upi){
+    upi=prompt("Owner apna UPI ID likhe, jaise naam@okhdfcbank");
+    if(!upi)return;
+    localStorage.setItem("ma_owner_upi",upi.trim());
+  }
+  if(due()<=0){alert("Abhi koi commission dena nahi hai.");return;}
+  var link="upi://pay?pa="+encodeURIComponent(upi)+"&pn=MeraArea&am="+due()+"&cu=INR&tn=MeraArea%20Commission";
+  location.href=link;
+};
+window.maOwnerPaidConfirm=function(){
+  if(!isOwner()){alert("Ye sirf owner ke liye hai.");return;}
+  var pin=prompt("Owner PIN likhein. Sirf paisa milne ke baad hi ye karein.");
+  if(pin!==OWNER_PIN){alert("PIN galat hai.");return;}
+  setDue(0);
+  alert("Commission mil gaya mark ho gaya. Due ab Rs 0 hai.");
+  cleanPage();
+};
+
+/* Page par button lagana aur safai */
+function cleanPage(){
+  try{
+    document.querySelectorAll("button").forEach(function(b){
+      var t=(b.textContent||"").trim();
+      if(t==="Test 15s Ring"||t==="🔔 Test 15s Ring")b.remove();
+    });
+    document.querySelectorAll("input").forEach(function(i){
+      if(i.placeholder)i.placeholder=i.placeholder.replace(/techar/g,"teacher");
+    });
+    var main=document.getElementById("mainContent");
+    if(!main)return;
+
+    /* Owner Dashboard button sirf tumhe dikhega */
+    if(typeof state!=="undefined"&&state.tab==="profile"&&!document.getElementById("maOwnerBtn")&&isOwner()){
+      var box=document.createElement("div");
+      box.id="maOwnerBtn";
+      box.innerHTML='<button type="button" onclick="maOwnerDashboard()" style="width:100%;padding:14px;margin:12px 0;background:#0C432E;color:#fff;border:none;border-radius:14px;font-weight:800;">👑 Owner Dashboard</button>';
+      main.appendChild(box);
+    }
+
+    /* Wallet */
+    if(typeof state!=="undefined"&&state.tab==="urgent"&&!document.getElementById("maWallet")){
+      var w=document.createElement("div");
+      w.id="maWallet";
+      w.style.cssText="background:#FFF7E6;border:1px solid #E5B85C;border-radius:16px;padding:14px;margin:12px 0;";
+      w.innerHTML=
+        '<div style="font-weight:800;color:#7A4D00;">💰 Mera Wallet</div>'+
+        '<div style="font-size:13px;margin:6px 0;">Kul kamai: <b>Rs '+earned()+'</b><br>Commission dena hai: <b>Rs '+due()+'</b>'+
+        (due()>=DUE_LIMIT?'<br><span style="color:#B42318;font-weight:800;">Due zyada hai, naya order band hai.</span>':'')+'</div>'+
+        '<button type="button" onclick="maPayCommission()" style="width:100%;padding:11px;background:#126344;color:#fff;border:none;border-radius:11px;font-weight:800;">UPI se Commission Dein</button>'+
+        (isOwner()?'<button type="button" onclick="maOwnerPaidConfirm()" style="width:100%;padding:9px;margin-top:7px;background:#fff;color:#126344;border:1px solid #126344;border-radius:11px;font-weight:800;">Owner: Paisa Mil Gaya</button>':'');
+      main.insertBefore(w,main.firstChild);
+    }
+  }catch(e){}
+}
+new MutationObserver(function(){setTimeout(cleanPage,30);}).observe(document.documentElement,{childList:true,subtree:true});
+document.addEventListener("DOMContentLoaded",cleanPage);
+setTimeout(cleanPage,500);
+})();
 </script>
 </body>
 </html>
