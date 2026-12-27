@@ -2642,6 +2642,156 @@ new MutationObserver(function(){setTimeout(fixLabels,60);}).observe(document.doc
 setInterval(fixLabels,1500);
 setTimeout(fixLabels,700);
 })();
+</script><script>
+(function(){
+"use strict";
+var PROJECT="meraarea-78b05";
+var cache=null,lastQuery="__none__";
+function fv(f){
+  if(!f)return "";
+  if(f.stringValue!==undefined)return f.stringValue;
+  if(f.integerValue!==undefined)return String(f.integerValue);
+  if(f.doubleValue!==undefined)return String(f.doubleValue);
+  return "";
+}
+async function loadListings(){
+  if(cache)return cache;
+  var url="https://firestore.googleapis.com/v1/projects/"+PROJECT+"/databases/(default)/documents/listings?pageSize=300";
+  var res=await fetch(url);
+  if(!res.ok)throw new Error(res.status);
+  var data=await res.json();
+  cache=(data.documents||[]).map(function(d){
+    var o={},fields=d.fields||{};
+    Object.keys(fields).forEach(function(k){o[k]=fv(fields[k]);});
+    return o;
+  }).filter(function(o){return o.name;});
+  return cache;
+}
+function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+async function showInKhojein(){
+  try{
+    var main=document.getElementById("mainContent");
+    if(!main)return;
+    if(main.textContent.indexOf("approved listing")<0)return;
+    var input=main.querySelector("input");
+    var q=input?input.value.trim().toLowerCase():"";
+    var old=document.getElementById("maServerListings");
+    if(old&&q===lastQuery)return;
+    lastQuery=q;
+    var listings=await loadListings();
+    var show=listings.filter(function(o){
+      if(!q)return true;
+      var hay=(o.name+" "+o.category+" "+o.district+" "+o.description).toLowerCase();
+      return q.split(/\s+/).every(function(w){return hay.indexOf(w)>-1;})||hay.indexOf(q)>-1;
+    });
+    if(old)old.remove();
+    if(!show.length)return;
+    var box=document.createElement("div");
+    box.id="maServerListings";
+    box.style.cssText="margin:12px 0;";
+    box.innerHTML='<div style="font-weight:800;color:#126344;margin:8px 0;">Server wali listing ('+show.length+')</div>'+
+      show.map(function(o){
+        return '<div style="background:#fff;border:1px solid #DCE8DF;border-radius:16px;padding:14px;margin:10px 0;">'+
+        '<span style="background:#E7F4EC;color:#126344;padding:4px 10px;border-radius:20px;font-size:12px;font-weight:700;">'+esc(o.category)+'</span> '+
+        '<span style="background:#E7F4EC;color:#126344;padding:4px 10px;border-radius:20px;font-size:12px;font-weight:700;">✓ Reviewed</span>'+
+        '<div style="font-size:19px;font-weight:800;margin:9px 0 4px;">'+esc(o.name)+'</div>'+
+        (o.district?'<div style="font-size:14px;">📍 '+esc(o.district)+'</div>':'')+
+        (o.description?'<div style="font-size:13px;color:#555;margin-top:5px;">'+esc(o.description)+'</div>':'')+
+        (o.phone?'<a href="tel:'+esc(o.phone)+'" style="display:block;text-align:center;background:#126344;color:#fff;padding:12px;border-radius:12px;font-weight:800;text-decoration:none;margin-top:11px;">📞 Call</a>':'')+
+        '</div>';
+      }).join("");
+    main.appendChild(box);
+  }catch(e){}
+}
+new MutationObserver(function(){setTimeout(showInKhojein,80);}).observe(document.documentElement,{childList:true,subtree:true});
+document.addEventListener("input",function(){setTimeout(showInKhojein,150);});
+setInterval(showInKhojein,1800);
+setTimeout(showInKhojein,800);
+})();
+(function(){
+"use strict";
+function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+function closeBox(){var b=document.getElementById("maVipBox");if(b)b.remove();}
+window.maCloseVip=closeBox;
+function shell(inner){
+  closeBox();
+  var wrap=document.createElement("div");
+  wrap.id="maVipBox";
+  wrap.style.cssText="position:fixed;inset:0;background:rgba(6,40,26,.72);z-index:99999;overflow:auto;padding:18px 14px;font-family:inherit;";
+  wrap.innerHTML='<div style="max-width:520px;margin:24px auto;background:#F7FBF8;border-radius:24px;padding:20px;box-shadow:0 18px 50px rgba(0,0,0,.35);">'+inner+'</div>';
+  document.body.appendChild(wrap);
+}
+function num(text,label){
+  var m=text.match(new RegExp(label+":\\s*(\\d+)"));
+  return m?m[1]:"0";
+}
+function card(icon,label,value,color){
+  return '<div style="background:#fff;border-radius:18px;padding:14px;text-align:center;border-top:5px solid '+color+';box-shadow:0 3px 12px rgba(0,0,0,.06);">'+
+  '<div style="font-size:26px;">'+icon+'</div>'+
+  '<div style="font-size:28px;font-weight:900;color:#0C432E;">'+value+'</div>'+
+  '<div style="font-size:12px;font-weight:700;color:#5B6B60;">'+label+'</div></div>';
+}
+function vipDashboard(text){
+  var servicePart=(text.split("SERVICE KE HISAB SE:")[1]||"").split("ADHURE KAAM:")[0].trim();
+  var adhurePart=(text.split("ADHURE KAAM:")[1]||"").trim();
+  var services=servicePart?servicePart.split("\n").filter(Boolean).map(function(line){
+    return '<div style="display:flex;justify-content:space-between;background:#EAF5EE;border-radius:12px;padding:11px 13px;margin:7px 0;font-weight:700;"><span>🔧 '+esc(line.split(":")[0])+'</span><span>'+esc((line.split(":")[1]||"").trim())+' worker</span></div>';
+  }).join(""):'<div>Abhi koi service nahi</div>';
+  var adhure=adhurePart&&adhurePart!=="Koi adhura kaam nahi"?adhurePart.split("\n").filter(Boolean).map(function(line){
+    return '<div style="background:#FFF7E6;border:1px solid #E5B85C;border-radius:14px;padding:12px;margin:8px 0;font-size:14px;">⏳ '+esc(line.replace(/^-\s*/,""))+'</div>';
+  }).join(""):'<div style="background:#EAF5EE;border-radius:14px;padding:12px;">✅ Koi adhura kaam nahi hai</div>';
+  shell(
+  '<div style="text-align:center;">'+
+  '<div style="font-size:44px;">👑</div>'+
+  '<div style="font-size:25px;font-weight:900;color:#0C432E;">Owner VIP Dashboard</div>'+
+  '<div style="color:#5B6B60;font-size:13px;margin:4px 0 16px;">Sirf tumhare liye, Haider bhai</div></div>'+
+  '<div style="display:grid;grid-template-columns:1fr 1fr;gap:11px;">'+
+  card("👷","Service dene wale",num(text,"Service dene wale"),"#126344")+
+  card("🏪","Listings / Dukaan",num(text,"Listings / dukaan-service"),"#E5B85C")+
+  card("📦","Kul Order",num(text,"Kul order"),"#2563EB")+
+  card("📅","Aaj ke Order",num(text,"Aaj ke order"),"#7C3AED")+
+  card("⏳","Pending Order",num(text,"Pending order"),"#D97706")+
+  card("🔄","Accept, Pura Nahi",num(text,"Accept kiye, pura nahi"),"#EA580C")+
+  card("✅","Pura Hue Kaam",num(text,"Pura hue kaam"),"#16A34A")+
+  card("💰","Commission 10%","10%","#0C432E")+
+  '</div>'+
+  '<div style="font-size:18px;font-weight:900;color:#0C432E;margin:20px 0 6px;">🔧 Service ke hisab se worker</div>'+services+
+  '<div style="font-size:18px;font-weight:900;color:#0C432E;margin:20px 0 6px;">⏳ Adhure kaam</div>'+adhure+
+  '<button onclick="maCloseVip()" style="width:100%;padding:15px;margin-top:18px;background:#126344;color:#fff;border:none;border-radius:15px;font-size:16px;font-weight:900;">Band Karein</button>'
+  );
+}
+function prettyAlert(text){
+  text=String(text||"");
+  if(text.indexOf("OWNER DASHBOARD")>-1){vipDashboard(text);return;}
+  var low=text.toLowerCase();
+  var kind="info",icon="ℹ️",title="Suchna",color="#2563EB",bg="#EFF6FF";
+  if(low.indexOf("accept")>-1){kind="ok";icon="🎉";title="Request Accept Ho Gaya!";color="#16A34A";bg="#EAF5EE";}
+  else if(low.indexOf("ho gaya")>-1||low.indexOf("pura ho")>-1||low.indexOf("mil gaya")>-1||low.indexOf("safal")>-1){kind="ok";icon="✅";title="Ho Gaya!";color="#16A34A";bg="#EAF5EE";}
+  else if(low.indexOf("galat")>-1||low.indexOf("mana")>-1||low.indexOf("nahi hua")>-1||low.indexOf("pehle")>-1||low.indexOf("band hai")>-1){kind="warn";icon="⚠️";title="Dhyan Dein";color="#D97706";bg="#FFF7E6";}
+  var body=esc(text).replace(/\n/g,"<br>");
+  shell(
+  '<div style="text-align:center;background:'+bg+';border-radius:20px;padding:22px 16px;">'+
+  '<div style="font-size:58px;line-height:1;">'+icon+'</div>'+
+  '<div style="font-size:23px;font-weight:900;color:'+color+';margin:10px 0 8px;">'+title+'</div>'+
+  '<div style="font-size:15px;line-height:1.55;color:#24352A;">'+body+'</div></div>'+
+  '<button onclick="maCloseVip()" style="width:100%;padding:15px;margin-top:16px;background:'+color+';color:#fff;border:none;border-radius:15px;font-size:16px;font-weight:900;">Theek Hai</button>'
+  );
+}
+window.alert=prettyAlert;
+window.maPrettyAlert=prettyAlert;
+var oldToast=window.showToast;
+window.showToast=function(msg){
+  try{
+    var t=document.createElement("div");
+    var low=String(msg||"").toLowerCase();
+    var ok=low.indexOf("accept")>-1||low.indexOf("ho gaya")>-1||low.indexOf("safal")>-1;
+    t.style.cssText="position:fixed;left:14px;right:14px;top:16px;z-index:100000;background:"+(ok?"#126344":"#0C432E")+";color:#fff;padding:15px 17px;border-radius:16px;font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.3);text-align:center;";
+    t.textContent=(ok?"🎉 ":"ℹ️ ")+msg;
+    document.body.appendChild(t);
+    setTimeout(function(){t.remove();},3400);
+  }catch(e){if(oldToast)oldToast(msg);}
+};
+})();
 </script>
 </body>
 </html>
