@@ -3745,5 +3745,136 @@ document.addEventListener("click",function(e){
 function run(){try{loginPage();}catch(e){}}
 run();setInterval(run,1000);
 })();
-</script></body>
+</script><!-- ===== MeraArea FINAL FIX - SABSE NICHE PASTE KARO ===== -->
+<style>
+/* Page overlap band */
+.page,.screen,.tab-page{display:none}
+.page.active,.screen.active,.tab-page.active{display:block!important}
+/* Splash number ghich-pich band */
+#splashCount,.splash-count,[id*="count"],[class*="count"]{text-shadow:none!important;letter-spacing:0!important}
+</style>
+
+<script>
+(function(){
+"use strict";
+
+/* ---------- 1. SPLASH: sirf pehli baar, refresh/back pe nahi ---------- */
+function killSplashFast(){
+  var s=document.querySelectorAll('#splash,.splash,[id*="splash"],[class*="splash"]');
+  s.forEach(function(el){
+    if(el.textContent && el.textContent.indexOf('Thoda ruko')>-1){
+      el.style.display='none'; el.style.opacity='0'; el.style.pointerEvents='none';
+      setTimeout(function(){el.remove()},100);
+    }
+  });
+  document.body.style.overflow='';
+}
+if(sessionStorage.getItem('ma_splash_done')==='1'){
+  killSplashFast();
+  var iv=setInterval(killSplashFast,100);
+  setTimeout(function(){clearInterval(iv)},3000);
+}else{
+  sessionStorage.setItem('ma_splash_done','1');
+}
+
+/* Laal pin hatao, asli logo rakho */
+function fixPin(){
+  document.querySelectorAll('img,div,span').forEach(function(el){
+    var t=(el.textContent||'').trim();
+    if(t==='📌' || (el.tagName==='IMG' && /pin/i.test(el.src||'') && !/logo|meraarea/i.test(el.src||''))){
+      el.style.display='none';
+    }
+  });
+}
+
+/* ---------- 2. PROFILE DUPLICATE HATAO ---------- */
+function dedupe(){
+  var seen={};
+  document.querySelectorAll('div,li,a,button').forEach(function(el){
+    if(el.children.length>4) return;
+    var t=(el.textContent||'').replace(/\s+/g,' ').trim();
+    var keys=['Language English','Default district Bodhan','Emergency directory Open','Ambulance 108'];
+    keys.forEach(function(k){
+      if(t===k || t.indexOf(k)===0 && t.length<k.length+5){
+        if(seen[k]){ el.style.display='none'; }
+        else seen[k]=1;
+      }
+    });
+  });
+}
+
+/* ---------- 3. BACK BUTTON SEEDHI ---------- */
+var ORDER=['Home','Browse','Urgent','Saved','Profile'];
+function navButtons(){
+  var btns=[];
+  document.querySelectorAll('a,button,div,span').forEach(function(el){
+    var t=(el.textContent||'').trim();
+    if(ORDER.indexOf(t)>-1 && el.getBoundingClientRect().top>window.innerHeight*0.75){
+      btns.push({name:t,el:el});
+    }
+  });
+  return btns;
+}
+function currentPage(){
+  var btns=navButtons(), cur='Home';
+  btns.forEach(function(b){
+    var c=getComputedStyle(b.el).color;
+    if(b.el.classList.contains('active')||b.el.getAttribute('aria-current')||c==='rgb(0, 100, 0)'||c==='rgb(22, 101, 52)'){
+      cur=b.name;
+    }
+  });
+  /* Heading se pakdo, ye sabse pakka hai */
+  var body=document.body.innerText||'';
+  if(body.indexOf('Saved Listings')>-1 && document.querySelector('[class*="saved"],#saved')){}
+  return localStorage.getItem('ma_page')||cur;
+}
+function goPage(name){
+  localStorage.setItem('ma_page',name);
+  var b=navButtons().filter(function(x){return x.name===name})[0];
+  if(b) b.el.click();
+}
+/* Jo page khule, yaad rakho */
+document.addEventListener('click',function(e){
+  var t=(e.target.textContent||'').trim();
+  ORDER.forEach(function(n){ if(t===n) localStorage.setItem('ma_page',n); });
+},true);
+
+/* Back dabane pe app katna band */
+history.pushState({ma:1},'',location.href);
+window.addEventListener('popstate',function(){
+  /* Keyboard khula hai to pehle sirf keyboard band */
+  if(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName)){
+    document.activeElement.blur();
+    history.pushState({ma:1},'',location.href);
+    return;
+  }
+  /* Koi dabba/modal khula hai to pehle wo band */
+  var modal=document.querySelector('.modal.open,.popup.open,[class*="modal"][style*="block"]');
+  if(modal){ modal.style.display='none'; history.pushState({ma:1},'',location.href); return; }
+
+  var cur=currentPage();
+  var i=ORDER.indexOf(cur);
+  if(i>0){
+    goPage(ORDER[i-1]); /* Profile->Saved->Urgent->Browse->Home */
+    history.pushState({ma:1},'',location.href);
+  }
+  /* Home pe hai to kuch mat karo, tabhi app band hoga */
+});
+
+/* Refresh pe wahi page khule jahan tha */
+window.addEventListener('load',function(){
+  fixPin(); dedupe();
+  var last=localStorage.getItem('ma_page');
+  if(last && last!=='Home' && sessionStorage.getItem('ma_splash_done')==='1'){
+    setTimeout(function(){ goPage(last); },600);
+  }
+});
+
+/* Naya page khulte hi duplicate fir saaf karo */
+new MutationObserver(function(){ fixPin(); dedupe(); })
+  .observe(document.body,{childList:true,subtree:true});
+
+})();
+</script>
+<!-- ===== FIX KHATAM ===== --></body>
 </html>
