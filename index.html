@@ -3759,6 +3759,20 @@ setInterval(function(){
     }
   });
 },800);
+</script><script>
+setInterval(function(){
+  document.querySelectorAll('button,a,div,span').forEach(function(el){
+    var t=(el.innerText||'').trim();
+    if(t.indexOf('Emergency 112')>-1 && t.length<80){
+      el.style.setProperty('display','none','important');
+      var p=el.parentElement;
+      while(p && (p.innerText||'').trim().length<80){
+        p.style.setProperty('display','none','important');
+        p=p.parentElement;
+      }
+    }
+  });
+},500);
 </script>
 </body>
 </html>
