@@ -3709,6 +3709,44 @@ document.addEventListener("click",function(e){
 function run(){try{loginPage();}catch(e){}}
 run();setInterval(run,1000);
 })();
+</script><script>
+(function(){
+function hideCard(text){
+  var els=[].slice.call(document.querySelectorAll('div,section,article'));
+  els.forEach(function(el){
+    var t=(el.innerText||'').trim();
+    if(t.indexOf(text)>-1 && t.length<260){
+      var p=el;
+      for(var i=0;i<3;i++){
+        if(p.parentElement && (p.parentElement.innerText||'').trim().length<320) p=p.parentElement;
+      }
+      if(p && p.id!=='mainContent') p.style.display='none';
+    }
+  });
+}
+function run(){
+  hideCard('Emergency');
+  hideCard('Want to offer a service?');
+  hideCard('Need Urgent Help Now?');
+  if(!document.getElementById('ma-small-urgent')){
+    var s=document.querySelector('input[placeholder*="Search plumber"]');
+    if(s){
+      var box=s.parentElement;
+      var d=document.createElement('div');
+      d.id='ma-small-urgent';
+      d.innerHTML='⚡ Urgent kaam hai? Worker ko bulao >';
+      d.style.cssText='margin:12px 16px;padding:14px;background:#E8F7EE;color:#065F46;border:1px solid #A7E8BD;border-radius:14px;font-weight:700;text-align:center;cursor:pointer';
+      d.onclick=function(){
+        var btns=[].slice.call(document.querySelectorAll('button,a,div'));
+        var u=btns.find(function(b){return (b.innerText||'').trim()==='Urgent';});
+        if(u) u.click();
+      };
+      box.parentElement.insertBefore(d,box.nextSibling);
+    }
+  }
+}
+setInterval(run,800); run();
+})();
 </script>
 </body>
 </html>
