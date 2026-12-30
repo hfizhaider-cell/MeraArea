@@ -186,6 +186,7 @@ document.addEventListener('DOMContentLoaded',function(){
             <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
             <span id="headerDistrictLabel" class="truncate">All India</span>
           </button>
+          <button type="button" id="headerProfileBtn" aria-label="Profile" onclick="switchTab('profile')" style="width:38px;height:38px;border-radius:50%;background:#064E36;color:#fff;font-weight:800;font-size:13px;border:2px solid #A7E8BD;flex-shrink:0">MA</button>
         </div>
       </div> <!-- Email Login Form -->
 
@@ -1707,7 +1708,7 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
         <h2 class="font-extrabold text-lg text-brand-primary mb-1">Saved Listings</h2>
         <p class="text-xs text-brand-muted mb-3">${saved.length} place(s) bookmarked</p>
         <div class="space-y-3 pb-4">
-          ${saved.length ? saved.map(renderListingCard).join('') : `<div class="p-6 rounded-2xl bg-brand-pale/50 text-center text-xs text-brand-muted">${escapeHtml(t('saved_empty'))}</div>`}
+          ${saved.length ? saved.map(renderListingCard).join('') : `<div class="p-6 rounded-2xl bg-brand-pale/50 text-center text-xs text-brand-muted">${escapeHtml(t('saved_empty'))}</div><h3 class="font-extrabold text-base pt-2">Aas-paas ki dukaanen</h3>` + getAllApprovedListings().slice(0,3).map(renderListingCard).join('')}
         </div>
       `;
     }
@@ -3552,11 +3553,6 @@ window.renderHome=function(){
   var list=getFilteredListings().slice(0,3);
   return '<div class="mc flex gap-2" style="padding:6px"><input id="homeSearchInput" class="flex-1 min-w-0" style="border:0" placeholder="Search plumber, electrician, salon..." onkeydown="if(event.key===\'Enter\'){state.searchQuery=this.value;switchTab(\'browse\')}">'+
   '<button class="mb" style="width:64px" onclick="state.searchQuery=document.getElementById(\'homeSearchInput\').value;switchTab(\'browse\')">Go</button></div>'+
-  '<button class="mb" style="background:linear-gradient(90deg,#DC2626,#F4565F);margin-bottom:12px;padding:15px" onclick="openEmergencyModal()">📞 Emergency 112 / 108 ›</button>'+
-  '<div class="mc" style="background:linear-gradient(135deg,#064E36,#0B6B4A);color:#fff;padding:20px"><div class="flex justify-between"><h3 class="text-xl font-extrabold">'+E(t('quick_urgent_title'))+'</h3><span class="text-4xl">🔔</span></div>'+
-  '<p class="text-sm opacity-90 my-2">'+E(t('quick_urgent_sub'))+'</p><button class="mb" style="background:#fff;color:#0B5C3F" onclick="switchTab(\'urgent\')">'+E(t('quick_urgent_btn'))+'</button></div>'+
-  '<div class="mc flex items-center gap-3" style="background:#E4F5E9"><div class="flex-1"><b class="text-brand-primary">'+E(t('offer_service_banner_title'))+'</b><div class="text-xs text-brand-muted">'+E(t('offer_service_banner_sub'))+'</div></div>'+
-  '<button class="mb" style="width:auto" onclick="openAddListingModal()">+ Add</button></div>'+
   '<h3 class="font-extrabold text-lg mb-2">'+E(t('main_groups'))+'</h3><div class="grid grid-cols-2 gap-3 mb-3">'+
   CATEGORY_GROUPS.map(function(g){return '<button class="mc text-left" style="margin:0" onclick="state.selectedGroup=\''+g.id+'\';state.searchQuery=\'\';switchTab(\'browse\')">'+icon(g.id)+'<div class="font-bold text-sm mt-2">'+(state.lang==='hi'?g.hi:g.name)+'</div><div class="text-[11px] text-brand-muted">'+ICON[g.id][2]+'</div></button>';}).join('')+
   '</div><h3 class="font-extrabold text-lg mb-2">'+E(t('popular_nearby'))+'</h3>'+(list.length?list.map(renderListingCard).join(''):renderEmptyState());
@@ -3568,6 +3564,7 @@ window.renderProfile=function(){
   return '<div class="mc flex gap-3"><div class="ic bg-brand-primary text-white font-extrabold" style="width:72px;height:72px">MA</div><div class="flex-1 min-w-0"><div class="font-extrabold text-lg truncate">'+E(u?(u.email||u.phoneNumber):'MeraArea User')+'</div>'+
   '<div class="text-xs text-brand-muted">📍 '+E(state.district)+'</div><div class="font-bold mt-1">Credit <span class="text-brand-primary">'+score+'/100</span></div><div class="h-2 bg-brand-pale rounded-full"><div class="h-2 rounded-full bg-brand-primary" style="width:'+score+'%"></div></div>'+
   (u?'<button class="mt-2 px-3 py-1.5 rounded-xl border border-brand-primary text-brand-primary text-xs font-bold" onclick="logoutNow()">Logout</button>':'<button class="mt-2 px-3 py-1.5 rounded-xl bg-brand-primary text-white text-xs font-bold" onclick="openOtpLoginModal()">Login</button>')+'</div></div>'+
+  '<div style="margin:0 0 14px;padding:16px;background:#FFF1F2;border:1px solid #FECDD3;border-radius:16px"><div style="font-weight:800;margin-bottom:10px">Emergency Directory</div><a href="tel:112" style="display:block;padding:12px;background:#DC2626;color:#fff;text-align:center;border-radius:12px;font-weight:700;text-decoration:none;margin-bottom:8px">📞 Emergency 112</a><a href="tel:108" style="display:block;padding:12px;background:#fff;color:#DC2626;text-align:center;border:1px solid #FECDD3;border-radius:12px;font-weight:700;text-decoration:none">🚑 Ambulance 108</a></div>'+
   '<div class="flex justify-between items-center mb-2"><h3 class="font-extrabold text-lg">My Submitted Listings</h3><button class="mb" style="width:auto" onclick="openAddListingModal()">+ Add New</button></div>'+
   state.customListings.map(function(l){return '<div class="mc flex gap-3">'+icon(getCategoryById(l.catId).group)+'<div class="flex-1 min-w-0"><span class="text-[11px] font-bold text-amber-700">⏳ Pending Admin Review</span><div class="font-bold truncate">'+E(l.name)+'</div><div class="text-xs text-brand-muted">'+E(l.categoryName)+', '+E(l.district)+'</div></div><button class="self-start text-xs font-bold text-brand-error" onclick="openDeleteListingModal(\''+l.id+'\')">🗑 Delete</button></div>';}).join('')+
   '<div class="mc">'+row('🌐','Language',getLangMeta(state.lang).native,'openLanguageModal()')+row('📍','Default District',E(state.district),'openDistrictModal()')+row('🚑','Emergency Directory','Open','openEmergencyModal()')+'</div>';
@@ -3709,104 +3706,5 @@ document.addEventListener("click",function(e){
 function run(){try{loginPage();}catch(e){}}
 run();setInterval(run,1000);
 })();
-</script><script>
-(function(){
-function hideCard(text){
-  var els=[].slice.call(document.querySelectorAll('div,section,article'));
-  els.forEach(function(el){
-    var t=(el.innerText||'').trim();
-    if(t.indexOf(text)>-1 && t.length<260){
-      var p=el;
-      for(var i=0;i<3;i++){
-        if(p.parentElement && (p.parentElement.innerText||'').trim().length<320) p=p.parentElement;
-      }
-      if(p && p.id!=='mainContent') p.style.display='none';
-    }
-  });
-}
-function run(){
-  hideCard('Emergency');
-  hideCard('Want to offer a service?');
-  hideCard('Need Urgent Help Now?');
-  if(!document.getElementById('ma-small-urgent')){
-    var s=document.querySelector('input[placeholder*="Search plumber"]');
-    if(s){
-      var box=s.parentElement;
-      var d=document.createElement('div');
-      d.id='ma-small-urgent';
-      d.innerHTML='⚡ Urgent kaam hai? Worker ko bulao >';
-      d.style.cssText='margin:12px 16px;padding:14px;background:#E8F7EE;color:#065F46;border:1px solid #A7E8BD;border-radius:14px;font-weight:700;text-align:center;cursor:pointer';
-      d.onclick=function(){
-        var btns=[].slice.call(document.querySelectorAll('button,a,div'));
-        var u=btns.find(function(b){return (b.innerText||'').trim()==='Urgent';});
-        if(u) u.click();
-      };
-      box.parentElement.insertBefore(d,box.nextSibling);
-    }
-  }
-}
-setInterval(run,800); run();
-})();
-</script><script>
-setInterval(function(){
-  document.querySelectorAll('button,a,div').forEach(function(el){
-    var t=(el.innerText||'').trim();
-    if(t.indexOf('Emergency 112')===0 || t==='📞 Emergency 112 / 108 >'){
-      el.style.display='none';
-      if(el.parentElement && (el.parentElement.innerText||'').trim().length<60){
-        el.parentElement.style.display='none';
-      }
-    }
-  });
-},800);
-</script><script>
-setInterval(function(){
-  document.querySelectorAll('button,a,div,span').forEach(function(el){
-    var t=(el.innerText||'').trim();
-    if(t.indexOf('Emergency 112')>-1 && t.length<80){
-      el.style.setProperty('display','none','important');
-      var p=el.parentElement;
-      while(p && (p.innerText||'').trim().length<80){
-        p.style.setProperty('display','none','important');
-        p=p.parentElement;
-      }
-    }
-  });
-},500);
-</script><script>
-setInterval(function(){
-  var u=document.getElementById('ma-small-urgent');
-  if(u) u.remove();
-},500);
-</script><style>
-#ma-small-urgent{display:none !important;}
-</style><script>
-setInterval(function(){
-  if(document.getElementById('ma-profile-extra')) return;
-  var heads=[].slice.call(document.querySelectorAll('div,h1,h2,h3'));
-  var h=heads.find(function(e){return (e.innerText||'').trim()==='My Submitted Listings';});
-  if(!h) return;
-  var d=document.createElement('div');
-  d.id='ma-profile-extra';
-  d.style.cssText='margin:16px;padding:16px;background:#FFF1F2;border:1px solid #FECDD3;border-radius:16px';
-  d.innerHTML='<div style="font-weight:800;margin-bottom:10px">Emergency Directory</div><a href="tel:112" style="display:block;padding:12px;background:#DC2626;color:white;text-align:center;border-radius:12px;font-weight:700;text-decoration:none;margin-bottom:8px">📞 Emergency 112</a><a href="tel:108" style="display:block;padding:12px;background:white;color:#DC2626;text-align:center;border:1px solid #FECDD3;border-radius:12px;font-weight:700;text-decoration:none">🚑 Ambulance 108</a>';
-  h.parentElement.insertBefore(d,h);
-},800);
-</script><script>
-setInterval(function(){
-  if(document.getElementById('ma-profile-extra2')) return;
-  var els=[].slice.call(document.querySelectorAll('div,h1,h2,h3'));
-  var h=els.find(function(e){
-    return (e.innerText||'').trim().toLowerCase()==='my submitted listings';
-  });
-  if(!h) return;
-  var d=document.createElement('div');
-  d.id='ma-profile-extra2';
-  d.style.cssText='margin:16px;padding:16px;background:#FFF1F2;border:1px solid #FECDD3;border-radius:16px';
-  d.innerHTML='<div style="font-weight:800;margin-bottom:10px">Emergency Directory</div><a href="tel:112" style="display:block;padding:12px;background:#DC2626;color:white;text-align:center;border-radius:12px;font-weight:700;text-decoration:none;margin-bottom:8px">📞 Emergency 112</a><a href="tel:108" style="display:block;padding:12px;background:white;color:#DC2626;text-align:center;border:1px solid #FECDD3;border-radius:12px;font-weight:700;text-decoration:none">🚑 Ambulance 108</a>';
-  var row=h.parentElement;
-  row.parentElement.insertBefore(d,row);
-},800);
-</script>
-</body>
+</script></body>
 </html>
