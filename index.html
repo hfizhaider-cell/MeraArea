@@ -135,7 +135,7 @@ document.addEventListener('DOMContentLoaded',function(){
   }catch(e){}
   var start=Date.now();
   function tick(){
-    var p=Math.min(100,Math.floor((Date.now()-start)/6000*100));
+    var p=Math.min(100,Math.floor((Date.now()-start)/1*100));
     var bar=document.getElementById('splash-progress-bar');
     var count=document.getElementById('splash-progress-count');
     if(bar)bar.style.width=p+'%';
@@ -837,7 +837,7 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
       customListings: [],
       isOnDuty: false,
       workerProfiles: {},
-      myName: '', myPhone: '', myLat: null, myLng: null, myRequest: null,
+      myName: '', myPhone: '', myArea: '', myLat: null, myLng: null, myRequest: null,
       creditScore: 100,
       activeJob: null,
       chatMessages: {}
@@ -862,13 +862,13 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
     function saveState() {
       try {
         localStorage.setItem(STATE_KEY, JSON.stringify({
-          lang: state.lang,
+          lang: state.lang, tab: state.tab,
           district: state.district,
           savedIds: state.savedIds,
           customListings: state.customListings,
           isOnDuty: state.isOnDuty,
           workerProfiles: state.workerProfiles,
-          myName: state.myName, myPhone: state.myPhone, myLat: state.myLat, myLng: state.myLng, myRequest: state.myRequest,
+          myName: state.myName, myPhone: state.myPhone, myArea: state.myArea, myLat: state.myLat, myLng: state.myLng, myRequest: state.myRequest,
           creditScore: state.creditScore,
           activeJob: state.activeJob,
           chatMessages: state.chatMessages
@@ -1312,6 +1312,8 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
 
     function switchTab(tab) {
       state.tab = tab;
+      saveState();
+      try { history.replaceState({maTab:tab}, '', location.href); } catch(e) {}
       document.querySelectorAll('.nav-btn').forEach(btn => {
         const isActive = btn.dataset.nav === tab;
         btn.classList.toggle('text-brand-primary', isActive);
@@ -1320,6 +1322,17 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
       render();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+    try { history.pushState({maTrap:1}, '', location.href); } catch(e) {}
+    window.addEventListener('popstate', function() {
+      var ae=document.activeElement;
+      if(ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)){ ae.blur(); try{history.pushState({maTrap:1},'',location.href);}catch(e){} return; }
+      var modal=document.getElementById('modalOverlay');
+      if(modal && !modal.classList.contains('hidden')){ closeModal(); try{history.pushState({maTrap:1},'',location.href);}catch(e){} return; }
+      var order=['home','browse','urgent','saved','profile'];
+      var idx=order.indexOf(state.tab);
+      if(idx>0){ try{history.pushState({maTrap:1},'',location.href);}catch(e){} switchTab(order[idx-1]); }
+    });
+    setTimeout(function(){ switchTab(state.tab||'home'); },0);
 
     window.render = function render() {
       document.getElementById('headerDistrictLabel').textContent =
@@ -1645,7 +1658,7 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
               </div>
             </div>
             <p class="text-[11px] text-brand-muted -mt-1">Ye naam-number worker ke phone me jayega, taaki wo aapko call kar sake.</p>
-            <button type="button" onclick="saveMyDetails('custNameInput','custPhoneInput');attachMyLocation();" class="w-full py-2.5 rounded-xl bg-white text-brand-primary text-xs font-extrabold border border-brand-primary/30 active:scale-95 transition">📍 ${state.myLat ? 'Meri Live Location Lag Gayi ✅' : 'Meri Live Location Lagao'}</button>
+            <button type="button" id="custLocationBtn" onclick="saveMyDetails('custNameInput','custPhoneInput');attachMyLocation();" class="w-full py-2.5 rounded-xl bg-white text-brand-primary text-xs font-extrabold border border-brand-primary/30 active:scale-95 transition">📍 ${state.myLat ? 'Meri Live Location Lag Gayi ✅' : 'Meri Live Location Lagao'}</button>
             <div>
               <label class="text-xs font-bold text-brand-text">Select Service</label>
               <select id="urgentCatSelect" onchange="onServiceSelectChange('urgentCatSelect','urgentCustomBox')" class="w-full mt-1 p-2.5 rounded-xl bg-brand-pale/60 border border-gray-200 text-sm">
@@ -1663,7 +1676,7 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
             </div>
             <div>
               <label class="text-xs font-bold text-brand-text">Your Area / District</label>
-              <input id="urgentAreaInput" type="text" value="${state.district === 'All India' ? 'Bodhan Town' : escapeHtml(state.district)}" class="w-full mt-1 p-2.5 rounded-xl bg-brand-pale/60 border border-gray-200 text-sm" />
+              <input id="urgentAreaInput" type="text" placeholder="Jaise: Bodhan, purana bazaar" value="${escapeHtml(state.myArea||'')}" class="w-full mt-1 p-2.5 rounded-xl bg-brand-pale/60 border border-gray-200 text-sm" />
             </div>
             <button type="button" onclick="sendCustomerUrgentRequest()" class="w-full py-3 rounded-xl bg-brand-primary text-white font-bold text-sm shadow-md active:scale-95 transition">
               Send Request to Nearby Workers
@@ -1674,9 +1687,17 @@ async function logoutNow(){ if(window.fbLogout){ await window.fbLogout(); alert(
     }
 
     async function sendCustomerUrgentRequest() {
-      saveMyDetails('custNameInput', 'custPhoneInput');
-      if (!state.myName) { alert('Pehle apna Naam likhein, worker ko dikhega.'); return; }
-      if (!state.myPhone || state.myPhone.replace(/[^0-9]/g,'').length < 10) { alert('Sahi 10 digit mobile number likhein, worker isi par call karega.'); return; }
+      var nameEl=document.getElementById('custNameInput'), phoneEl=document.getElementById('custPhoneInput'), areaEl=document.getElementById('urgentAreaInput'), locBtn=document.getElementById('custLocationBtn');
+      function mark(el,bad){ if(!el)return; el.style.border=bad?'2px solid #DC2626':''; el.style.background=bad?'#FFF1F2':''; }
+      var nameVal=nameEl?nameEl.value.trim():'', phoneVal=phoneEl?phoneEl.value.replace(/[^0-9]/g,''):'', areaVal=areaEl?areaEl.value.trim():'', locOk=!!(state.myLat&&state.myLng);
+      mark(nameEl,!nameVal); mark(phoneEl,phoneVal.length<10); mark(areaEl,!areaVal); mark(locBtn,!locOk);
+      if(!nameVal||phoneVal.length<10||!areaVal||!locOk){
+        var firstBad=!nameVal?nameEl:(phoneVal.length<10?phoneEl:(!areaVal?areaEl:locBtn));
+        if(firstBad){ firstBad.scrollIntoView({behavior:'smooth',block:'center'}); if(firstBad.focus)firstBad.focus(); }
+        alert('Laal wala dabba bharna hai. Naam, 10 digit mobile number, area aur live location, chaaro bina request nahi jayegi.');
+        return;
+      }
+      state.myName=nameVal; state.myPhone=phoneVal; state.myArea=areaVal; saveState();
       let cat = document.getElementById('urgentCatSelect').value;
       if (cat === '__custom__') {
         cat = document.getElementById('urgentCustomService').value.trim();
@@ -2380,10 +2401,11 @@ window.maOwnerDashboard=async function(){
       fetchCollection("listings").catch(function(){return[];})
     ]);
     var workers=results[0],orders=results[1],listings=results[2];
-    var pending=orders.filter(function(o){return o.status==="pending";});
-    var accepted=orders.filter(function(o){return o.status==="accepted";});
-    var completed=orders.filter(function(o){return o.status==="completed";});
-    var today=orders.filter(function(o){return isToday(o._created);});
+    var last24=orders.filter(function(o){return o._created && (Date.now()-new Date(o._created).getTime())<24*60*60*1000;});
+    var pending=last24.filter(function(o){return o.status==="pending";});
+    var accepted=last24.filter(function(o){return o.status==="accepted";});
+    var completed=last24.filter(function(o){return o.status==="completed";});
+    var today=last24;
     var cats={};
     workers.forEach(function(w){
       (Array.isArray(w.services)?w.services:[]).forEach(function(s){cats[s]=(cats[s]||0)+1;});
@@ -2396,8 +2418,7 @@ window.maOwnerDashboard=async function(){
       "OWNER DASHBOARD\n\n"+
       "Service dene wale: "+workers.length+"\n"+
       "Listings / dukaan-service: "+listings.length+"\n"+
-      "Kul order: "+orders.length+"\n"+
-      "Aaj ke order: "+today.length+"\n"+
+      "24 ghante ke order: "+today.length+"\n"+
       "Pending order: "+pending.length+"\n"+
       "Accept kiye, pura nahi: "+accepted.length+"\n"+
       "Pura hue kaam: "+completed.length+"\n\n"+
@@ -2447,8 +2468,26 @@ function cleanPage(){
     if(typeof state!=="undefined"&&state.tab==="profile"&&!document.getElementById("maOwnerBtn")&&isOwner()){
       var box=document.createElement("div");
       box.id="maOwnerBtn";
-      box.innerHTML='<button type="button" onclick="maOwnerDashboard()" style="width:100%;padding:14px;margin:12px 0;background:#0C432E;color:#fff;border:none;border-radius:14px;font-weight:800;">👑 Owner Dashboard</button>';
+      box.innerHTML='<button type="button" onclick="maOwnerDashboard()" style="width:100%;padding:14px;margin:12px 0;background:#0C432E;color:#fff;border:none;border-radius:14px;font-weight:800;">👑 Owner Dashboard</button><div id="maOwnerNotify" style="background:#FFF7E6;border:1px solid #E5B85C;border-radius:16px;padding:14px;margin:0 0 12px;"><div style="font-weight:800;">🔔 Aaj ke Order (24 ghante)</div><div style="font-size:13px;margin-top:6px;">Load ho raha hai...</div></div>';
       main.appendChild(box);
+      fetchCollection("urgent_requests").then(function(orders){
+        var el=document.getElementById("maOwnerNotify"); if(!el)return;
+        var last24=orders.filter(function(o){return o._created && (Date.now()-new Date(o._created).getTime())<24*60*60*1000;});
+        last24.sort(function(a,b){return new Date(b._created)-new Date(a._created);});
+        function esc(s){return String(s||"-").replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+        var html='<div style="font-weight:800;">🔔 Aaj ke Order (24 ghante): '+last24.length+'</div>';
+        if(!last24.length)html+='<div style="font-size:13px;margin-top:6px;">Abhi koi order nahi aaya.</div>';
+        last24.slice(0,30).forEach(function(o){
+          var loc=(o.customerLat&&o.customerLng)?'<a href="https://maps.google.com/?q='+o.customerLat+','+o.customerLng+'" target="_blank" style="color:#126344;font-weight:800;">📍 Location kholo</a>':'Location nahi bheji';
+          html+='<div style="background:#fff;border:1px solid #F0D9A8;border-radius:12px;padding:10px;margin-top:8px;font-size:13px;line-height:1.6;">'
+            +'<b>Book kiya:</b> '+esc(o.customerName)+' | '+esc(o.customerPhone)+'<br>'
+            +'<b>Kaam:</b> '+esc(o.category)+' | '+esc(o.problem)+'<br>'
+            +'<b>Area:</b> '+esc(o.area)+' | '+loc+'<br>'
+            +'<b>Accept kiya:</b> '+(o.workerName?esc(o.workerName)+' | '+esc(o.workerPhone):'Abhi kisi ne accept nahi kiya')
+            +'<br><b>Haal:</b> '+esc(o.status)+'</div>';
+        });
+        el.innerHTML=html;
+      }).catch(function(){var el=document.getElementById("maOwnerNotify");if(el)el.innerHTML='<div style="font-weight:800;">🔔 Aaj ke Order</div><div style="font-size:13px;margin-top:6px;">Order load nahi hue, Firebase Rules check karo.</div>';});
     }
 
     /* Wallet */
