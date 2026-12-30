@@ -3901,6 +3901,97 @@ function saaf(){
 }
 setInterval(saaf,800); saaf();
 })();
+</script><!-- ===== STRONG FIX - SABSE NICHE ===== -->
+<style>
+#splash,.splash,[id*="splash" i],[class*="splash" i],
+#loader,.loader,[id*="loader" i],[class*="loader" i]{
+  display:none!important;opacity:0!important;visibility:hidden!important;
+  pointer-events:none!important;z-index:-999!important;
+}
+body{overflow:auto!important}
+</style>
+<script>
+(function(){
+"use strict";
+
+/* 1. SPLASH KO JAD SE UKHADO */
+function splashKhatam(){
+  document.querySelectorAll('div,section').forEach(function(el){
+    var t=el.textContent||'';
+    if(t.indexOf('Thoda ruko, app khul raha hai')>-1 && t.length<300){
+      var p=el;
+      for(var i=0;i<5 && p.parentElement && p.parentElement!==document.body;i++) p=p.parentElement;
+      p.remove();
+    }
+  });
+  /* Badi laal pin gayab, choti location wali pin rehne do */
+  document.querySelectorAll('div,span').forEach(function(el){
+    if((el.textContent||'').trim()==='📍' &&
+       parseFloat(getComputedStyle(el).fontSize)>35) el.remove();
+  });
+}
+
+/* 2. DUPLICATE KO DUSRI BAAR DIKHNE HI MAT DO */
+function duplicateKhatam(){
+  var dekha={};
+  var list=['Language','Default district','Emergency directory','Ambulance 108','Emergency 112'];
+  document.querySelectorAll('div,a,li').forEach(function(el){
+    var t=(el.textContent||'').replace(/\s+/g,' ').trim();
+    list.forEach(function(k){
+      if(t.indexOf(k)===0 && t.length<k.length+25){
+        if(dekha[k] && dekha[k]!==el){
+          var row=el;
+          for(var i=0;i<3 && row.parentElement;i++){
+            if(row.parentElement.children.length>1) break;
+            row=row.parentElement;
+          }
+          row.style.setProperty('display','none','important');
+        }else dekha[k]=el;
+      }
+    });
+  });
+}
+
+/* 3. BACK BUTTON SEEDHI - PAKKI WALI */
+var ORDER=['Home','Browse','Urgent','Saved','Profile'];
+function navBtn(name){
+  var mila=null;
+  document.querySelectorAll('a,button,div,span').forEach(function(el){
+    if((el.textContent||'').trim()===name &&
+       el.getBoundingClientRect().top>window.innerHeight*0.7) mila=el;
+  });
+  return mila;
+}
+document.addEventListener('click',function(e){
+  var t=(e.target.textContent||'').trim();
+  if(ORDER.indexOf(t)>-1) localStorage.setItem('ma_page2',t);
+},true);
+
+if(!window.__maBack){
+  window.__maBack=1;
+  history.pushState({ma:1},'',location.href);
+  window.addEventListener('popstate',function(){
+    if(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName)){
+      document.activeElement.blur();
+      history.pushState({ma:1},'',location.href); return;
+    }
+    var cur=localStorage.getItem('ma_page2')||'Home';
+    var i=ORDER.indexOf(cur);
+    if(i>0){
+      localStorage.setItem('ma_page2',ORDER[i-1]);
+      var b=navBtn(ORDER[i-1]); if(b) b.click();
+      history.pushState({ma:1},'',location.href);
+    }
+  });
+}
+
+/* 4. HAR 200ms ME NAZAR RAKHO, JO FIR AAYE USE FIR HATAO */
+splashKhatam(); duplicateKhatam();
+setInterval(function(){ splashKhatam(); duplicateKhatam(); },200);
+new MutationObserver(function(){ splashKhatam(); duplicateKhatam(); })
+  .observe(document.documentElement,{childList:true,subtree:true});
+})();
 </script>
+<!-- ===== STRONG FIX KHATAM ===== -->
 <!-- ===== FIX KHATAM ===== --></body>
 </html>
