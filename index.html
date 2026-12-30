@@ -3747,6 +3747,18 @@ function run(){
 }
 setInterval(run,800); run();
 })();
+</script><script>
+setInterval(function(){
+  document.querySelectorAll('button,a,div').forEach(function(el){
+    var t=(el.innerText||'').trim();
+    if(t.indexOf('Emergency 112')===0 || t==='📞 Emergency 112 / 108 >'){
+      el.style.display='none';
+      if(el.parentElement && (el.parentElement.innerText||'').trim().length<60){
+        el.parentElement.style.display='none';
+      }
+    }
+  });
+},800);
 </script>
 </body>
 </html>
