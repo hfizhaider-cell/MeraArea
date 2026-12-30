@@ -3875,6 +3875,32 @@ new MutationObserver(function(){ fixPin(); dedupe(); })
   .observe(document.body,{childList:true,subtree:true});
 
 })();
+</script><script>
+/* FIX-2 : laal pin + duplicate band */
+(function(){
+function saaf(){
+  /* Splash wali laal pin gayab */
+  document.querySelectorAll('div,span').forEach(function(el){
+    var t=(el.textContent||'').trim();
+    if(t==='📍' && el.getBoundingClientRect().top<window.innerHeight*0.5){
+      el.style.display='none';
+    }
+  });
+  /* Profile duplicate: dusri wali chhupao */
+  var dekha={};
+  document.querySelectorAll('div').forEach(function(el){
+    if(el.children.length>3) return;
+    var t=(el.textContent||'').replace(/\s+/g,' ').trim();
+    ['Language English >','Default district Bodhan >','Emergency directory Open >'].forEach(function(k){
+      if(t===k){
+        if(dekha[k]) el.parentElement.style.display='none';
+        else dekha[k]=1;
+      }
+    });
+  });
+}
+setInterval(saaf,800); saaf();
+})();
 </script>
 <!-- ===== FIX KHATAM ===== --></body>
 </html>
