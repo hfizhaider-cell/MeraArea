@@ -3792,6 +3792,21 @@ setInterval(function(){
   d.innerHTML='<div style="font-weight:800;margin-bottom:10px">Emergency Directory</div><a href="tel:112" style="display:block;padding:12px;background:#DC2626;color:white;text-align:center;border-radius:12px;font-weight:700;text-decoration:none;margin-bottom:8px">📞 Emergency 112</a><a href="tel:108" style="display:block;padding:12px;background:white;color:#DC2626;text-align:center;border:1px solid #FECDD3;border-radius:12px;font-weight:700;text-decoration:none">🚑 Ambulance 108</a>';
   h.parentElement.insertBefore(d,h);
 },800);
+</script><script>
+setInterval(function(){
+  if(document.getElementById('ma-profile-extra2')) return;
+  var els=[].slice.call(document.querySelectorAll('div,h1,h2,h3'));
+  var h=els.find(function(e){
+    return (e.innerText||'').trim().toLowerCase()==='my submitted listings';
+  });
+  if(!h) return;
+  var d=document.createElement('div');
+  d.id='ma-profile-extra2';
+  d.style.cssText='margin:16px;padding:16px;background:#FFF1F2;border:1px solid #FECDD3;border-radius:16px';
+  d.innerHTML='<div style="font-weight:800;margin-bottom:10px">Emergency Directory</div><a href="tel:112" style="display:block;padding:12px;background:#DC2626;color:white;text-align:center;border-radius:12px;font-weight:700;text-decoration:none;margin-bottom:8px">📞 Emergency 112</a><a href="tel:108" style="display:block;padding:12px;background:white;color:#DC2626;text-align:center;border:1px solid #FECDD3;border-radius:12px;font-weight:700;text-decoration:none">🚑 Ambulance 108</a>';
+  var row=h.parentElement;
+  row.parentElement.insertBefore(d,row);
+},800);
 </script>
 </body>
 </html>
